@@ -1,0 +1,283 @@
+# PROJECT HANDOFF: Kramo — BARBER EDITION
+
+## 1. Project Overview
+
+Project Name:    
+Initial Product: Kramo — Barber Edition  
+Location / Initial Market: Vadodara, Gujarat, India  
+Project Type: SaaS / Appointment & Queue Management Platform
+
+Core tagline: **Less waiting. More certainty.**
+
+Kramo aims to solve real-world waiting and appointment-management problems at local businesses.
+
+The long-term vision is to expand into multiple business categories, but the current development scope is strictly limited to barber shops.
+
+We are building a functional, revenue-oriented product demo, not just a college project or static UI prototype.
+
+## 2. Current Development Situation
+
+- Initially, one developer is handling the complete demo.
+- The project will later be distributed among four team members.
+- Keep the architecture modular and easy for multiple developers to work on.
+- Do not create unnecessary complexity.
+- Do not assume any existing Kramo codebase.
+- Start from scratch if no project files exist.
+
+## 3. Recommended Technology Stack
+
+### Frontend
+- React
+- Vite
+- TypeScript
+- Tailwind CSS
+- React Router
+- Lucide React icons
+
+### Backend
+- Python
+- FastAPI
+- Pydantic
+- SQLAlchemy
+
+### Database and Authentication
+- Supabase
+- PostgreSQL
+- Supabase Auth
+- Supabase Realtime where appropriate
+
+### Deployment
+- Frontend: Vercel or another suitable host
+- Backend: Render or another suitable host
+- Source control: GitHub
+
+Prefer free development options, but do not design the product around unreliable production assumptions.
+
+## 4. User Roles
+
+There are two primary roles.
+
+### A. Customer
+
+Customers should be able to:
+
+1. Browse available barber shops.
+2. View shop details and services.
+3. Check current queue status.
+4. View estimated waiting time.
+5. Book an appointment.
+6. Join a queue where permitted.
+7. Receive a digital queue ticket.
+8. Track their queue position.
+9. Cancel or reschedule appointments.
+10. Check in when they reach the shop.
+
+### B. Barber / Shop Owner
+
+The barber dashboard should allow the shop to:
+
+1. Log in securely.
+2. View today's appointments.
+3. View the live queue.
+4. Add walk-in customers.
+5. Start a service.
+6. Complete a service.
+7. Skip an absent customer.
+8. Pause and resume the queue.
+9. Manage available services and durations.
+10. Update shop availability.
+
+## 5. Core Queue Logic
+
+This is one of the most important parts of Kramo.
+
+The system must handle both appointments and walk-in customers.
+
+Each queue entry should have a status such as:
+
+- Waiting
+- Confirmed
+- Arrived
+- In Service
+- Completed
+- Cancelled
+- No-show
+
+### Appointment workflow
+
+1. Customer selects a shop and service.
+2. Customer chooses an available appointment slot.
+3. System creates a booking.
+4. Customer receives confirmation.
+5. Customer can cancel or reschedule.
+6. Customer checks in at the shop.
+7. Barber starts and completes the service.
+
+### No-show handling
+
+A customer may miss an appointment intentionally or unintentionally.
+
+Do not assume the reason.
+
+Implement a fair system:
+
+- Send booking reminders.
+- Allow cancellation and rescheduling.
+- Provide a configurable grace period.
+- Allow the barber to mark a customer absent.
+- Release expired appointment slots.
+- Allow the next eligible customer to use the released slot.
+- Keep a booking history.
+
+Do not implement mandatory deposits in the first demo. Keep the architecture open to optional deposits in the future.
+
+### Queue calculations
+
+Estimate waiting time based on:
+
+- Customers ahead in the queue.
+- Estimated service duration.
+- Number of available barbers.
+- Current service status.
+
+Display estimated waiting time as an estimate, not a guaranteed time.
+
+## 6. Database Design
+
+Plan a clean relational PostgreSQL database.
+
+Potential tables:
+
+- users
+- businesses
+- branches
+- barbers
+- services
+- appointments
+- queue_entries
+- business_hours
+- booking_history
+- notifications
+
+Important requirements:
+
+- Use proper relationships and foreign keys.
+- Keep customer and business data isolated.
+- Implement role-based access.
+- Prevent duplicate active bookings where appropriate.
+- Validate all important operations on the backend.
+- Do not expose private customer information.
+
+## 7. UI/UX Direction
+
+Build a modern, professional SaaS product.
+
+Design should feel like a real startup product rather than a basic college project.
+
+Requirements:
+
+- Clean and polished interface.
+- Excellent typography.
+- Thoughtful spacing and visual hierarchy.
+- Responsive desktop and mobile layouts.
+- Clear queue status indicators.
+- Smooth but restrained animations.
+- Consistent component design.
+- Good empty, loading and error states.
+
+Create two separate experiences:
+
+1. Customer-facing application.
+2. Barber/shop-owner dashboard.
+
+Do not make everything a generic dashboard full of rectangles and cards. Use meaningful visual hierarchy and purposeful layouts.
+
+## 8. MVP Priorities
+
+Build in this order:
+
+### Phase 1 — Foundation
+- Project setup.
+- Frontend routing.
+- Backend setup.
+- Database schema.
+- Authentication structure.
+
+### Phase 2 — Customer experience
+- Shop listing.
+- Shop details.
+- Service selection.
+- Appointment booking.
+- Queue ticket.
+- Queue tracking.
+
+### Phase 3 — Barber dashboard
+- Shop dashboard.
+- Appointment management.
+- Walk-in management.
+- Queue management.
+- Start/complete service.
+
+### Phase 4 — Integration
+- Connect frontend and backend.
+- Connect database.
+- Implement live queue updates.
+- Implement error handling.
+
+### Phase 5 — Testing
+- Appointment booking.
+- Walk-in addition.
+- Cancellation.
+- No-show handling.
+- Queue position changes.
+- Multiple barbers.
+- Mobile responsiveness.
+
+## 9. Development Instructions
+
+Follow these rules strictly:
+
+1. First inspect the working directory and existing files.
+2. Do not overwrite existing work without checking.
+3. Build incrementally.
+4. Keep frontend and backend separate.
+5. Use reusable components.
+6. Keep API routes organised.
+7. Use environment variables for credentials.
+8. Never hardcode Supabase secrets or API keys.
+9. Provide a README with setup and run instructions.
+10. Make sure the application actually runs.
+11. Do not use fake functionality and claim that it is implemented.
+12. Use realistic demo data where external services are not yet configured.
+13. Clearly distinguish mock data from live database data.
+14. Avoid unnecessary paid services.
+
+## 10. Important Product Decisions
+
+- Initial market: Barber shops in Vadodara.
+- Initial version: Barber Edition only.
+- Future expansion: Other local businesses using a shared queue-management engine.
+- First goal: A working demo that can be shown to real barber-shop owners.
+- Revenue model: Explore a subscription or business-oriented pricing model after validating demand.
+- No mandatory deposits in the first version.
+- No unnecessary AI features.
+- Reliability and ease of use are more important than feature quantity.
+
+## 11. First Task
+
+Do not immediately generate the entire application in one uncontrolled operation.
+
+Start by:
+
+1. Inspecting the current project directory.
+2. Proposing the folder structure.
+3. Defining the database schema.
+4. Defining the main API endpoints.
+5. Defining the customer and barber user flows.
+6. Establishing a sensible implementation sequence.
+
+Then begin implementing the project step by step.
+
+At every major stage, verify that the code runs before moving forward.
+
+**Final objective:** Deliver a functional, polished Kramo Barber Edition demo that can be tested with a real barber shop and later developed collaboratively by a four-person team.
