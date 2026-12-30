@@ -12,8 +12,8 @@ import { ConfirmDialog } from "../components/ui/ConfirmDialog.jsx";
 import { Dialog } from "../components/ui/Dialog.jsx";
 import { EmptyState } from "../components/ui/EmptyState.jsx";
 import { Input } from "../components/ui/Input.jsx";
-import { LoadingState } from "../components/ui/LoadingState.jsx";
 import { Select } from "../components/ui/Select.jsx";
+import { DashboardSkeleton } from "../components/ui/Skeleton.jsx";
 import { formatInr, formatTimestamp, formatWaitEstimate } from "../utils.js";
 
 export default function BarberDashboardPage() {
@@ -104,7 +104,7 @@ export default function BarberDashboardPage() {
   }
 
   if (!me || !dash) {
-    return <LoadingState message="Loading your shop dashboard..." />;
+    return <DashboardSkeleton />;
   }
 
   if (!me.branches || me.branches.length === 0) {
@@ -232,7 +232,7 @@ export default function BarberDashboardPage() {
             </div>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+          <div className="dash-header-actions">
             <Button
               variant="primary"
               size="sm"
@@ -248,19 +248,29 @@ export default function BarberDashboardPage() {
             >
               <Icon name="plus" className="icon-sm" /> Add Walk-in
             </Button>
-            <Button variant="secondary" size="sm" onClick={handleTogglePause}>
-              <Icon name={b.queue_paused ? "play" : "pause"} className="icon-sm" />
-              {b.queue_paused ? "Resume Queue" : "Pause Queue"}
-            </Button>
-            <Button variant="secondary" size="sm" onClick={handleToggleOpen}>
-              {b.is_open ? "Close Shop" : "Open Shop"}
-            </Button>
-            <Link to={`/shops/${b.slug}`} className="btn btn-secondary btn-sm">
-              Customer View
-            </Link>
-            <Button variant="ghost" size="sm" onClick={handleLogout}>
-              <Icon name="logOut" className="icon-sm" /> Sign Out
-            </Button>
+
+            <span className="dash-action-divider" aria-hidden="true" />
+
+            <div className="dash-action-group">
+              <Button variant="secondary" size="sm" onClick={handleTogglePause}>
+                <Icon name={b.queue_paused ? "play" : "pause"} className="icon-sm" />
+                {b.queue_paused ? "Resume Queue" : "Pause Queue"}
+              </Button>
+              <Button variant="secondary" size="sm" onClick={handleToggleOpen}>
+                {b.is_open ? "Close Shop" : "Open Shop"}
+              </Button>
+            </div>
+
+            <span className="dash-action-divider" aria-hidden="true" />
+
+            <div className="dash-action-group">
+              <Link to={`/shops/${b.slug}`} className="btn btn-ghost btn-sm">
+                Customer View
+              </Link>
+              <Button variant="ghost" size="sm" onClick={handleLogout}>
+                <Icon name="logOut" className="icon-sm" /> Sign Out
+              </Button>
+            </div>
           </div>
         </div>
       </div>
@@ -273,47 +283,30 @@ export default function BarberDashboardPage() {
         )}
 
         {dash.pending_approvals?.length > 0 && (
-          <section
-            className="panel"
-            style={{ marginTop: "16px", marginBottom: 0, borderColor: "var(--warning-border)", background: "var(--warning-soft)" }}
-            aria-label="Incoming requests"
-          >
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", flexWrap: "wrap", marginBottom: "10px" }}>
-              <strong style={{ fontSize: "0.94rem", color: "var(--warning)" }}>
-                {dash.pending_approvals.length} incoming request{dash.pending_approvals.length === 1 ? "" : "s"} waiting for your confirmation
+          <section className="dash-requests-bar" aria-label="Incoming requests">
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", flexWrap: "wrap", marginBottom: "8px" }}>
+              <strong style={{ fontSize: "0.9rem", color: "var(--warning)" }}>
+                {dash.pending_approvals.length} incoming request{dash.pending_approvals.length === 1 ? "" : "s"} needing approval
               </strong>
               {activeTab !== "approvals" && (
                 <Button variant="secondary" size="sm" onClick={() => setActiveTab("approvals")}>
-                  View All Requests
+                  View All
                 </Button>
               )}
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
               {dash.pending_approvals.slice(0, 3).map((item) => (
-                <div
-                  key={`${item.kind}-${item.id}`}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: "12px",
-                    flexWrap: "wrap",
-                    background: "var(--surface)",
-                    border: "1px solid var(--warning-border)",
-                    borderRadius: "var(--radius-md)",
-                    padding: "10px 12px",
-                  }}
-                >
-                  <div style={{ fontSize: "0.86rem" }}>
+                <div key={`${item.kind}-${item.id}`} className="dash-request-row">
+                  <div style={{ fontSize: "0.85rem" }}>
                     <span className="mono" style={{ fontWeight: 700 }}>{item.ticket_code}</span>
                     {" \u00b7 "}
                     <strong>{item.customer_name}</strong>
                     {" \u00b7 "}
-                    {item.kind === "appointment" ? `Slot ${item.scheduled_date} at ${item.scheduled_time}` : "Walk-in"}
+                    {item.kind === "appointment" ? `${item.scheduled_date} ${item.scheduled_time}` : "Walk-in"}
                     {" \u00b7 "}
                     <span style={{ color: "var(--ink-secondary)" }}>{item.service_name}</span>
                   </div>
-                  <div style={{ display: "flex", gap: "8px" }}>
+                  <div style={{ display: "flex", gap: "6px" }}>
                     <Button
                       variant="olive"
                       size="sm"
@@ -340,31 +333,28 @@ export default function BarberDashboardPage() {
           </section>
         )}
 
-        <div className="dash-metric-rail">
-          <div className="dash-metric">
-            <div className="dash-metric-label">Waiting in queue</div>
+        <div className="dash-stat-strip" aria-label="Shop summary">
+          <div className="dash-stat-cell">
+            <div className="dash-metric-label">In chair</div>
+            <div className="dash-metric-num">{s.in_service_count}</div>
+          </div>
+          <div className="dash-stat-cell">
+            <div className="dash-metric-label">Waiting</div>
             <div className="dash-metric-num">{s.waiting_count}</div>
             <div className="dash-metric-sub">{formatWaitEstimate(s.estimated_wait_minutes, s.estimate_note)}</div>
           </div>
-          <div className="dash-metric">
-            <div className="dash-metric-label">In chair now</div>
-            <div className="dash-metric-num">{s.in_service_count}</div>
-            <div className="dash-metric-sub">Active services</div>
-          </div>
-          <div className="dash-metric">
-            <div className="dash-metric-label">Today's bookings</div>
+          <div className="dash-stat-cell">
+            <div className="dash-metric-label">Today's slots</div>
             <div className="dash-metric-num">{s.confirmed_today_count}</div>
-            <div className="dash-metric-sub">{dash.today_ist}</div>
           </div>
-          <div className="dash-metric">
-            <div className="dash-metric-label">Pending requests</div>
+          <div className="dash-stat-cell">
+            <div className="dash-metric-label">Pending</div>
             <div className="dash-metric-num">{s.pending_approval_count}</div>
-            <div className="dash-metric-sub">Needs approval</div>
           </div>
-          <div className="dash-metric">
-            <div className="dash-metric-label">Barbers on duty</div>
+          <div className="dash-stat-cell">
+            <div className="dash-metric-label">Barbers on</div>
             <div className="dash-metric-num">{s.active_barbers_count}</div>
-            <div className="dash-metric-sub">{s.available_barbers_count} free now</div>
+            <div className="dash-metric-sub">{s.available_barbers_count} free</div>
           </div>
         </div>
 

@@ -6,7 +6,7 @@ import { StatusBadge } from "../components/StatusBadge.jsx";
 import { Alert } from "../components/ui/Alert.jsx";
 import { Button } from "../components/ui/Button.jsx";
 import { EmptyState } from "../components/ui/EmptyState.jsx";
-import { LoadingState } from "../components/ui/LoadingState.jsx";
+import { ShopCardSkeleton } from "../components/ui/Skeleton.jsx";
 import { formatInr, formatWaitEstimate } from "../utils.js";
 
 export default function ShopsPage() {
@@ -77,7 +77,7 @@ export default function ShopsPage() {
             <span>Shops</span>
           </div>
           <h1>Barbershops in Vadodara</h1>
-          <p>Check live wait times and open chairs before you walk in or book a slot.</p>
+          <p>Check live wait times, prices, and open chairs before you walk in or book a slot.</p>
         </div>
       </div>
 
@@ -140,7 +140,11 @@ export default function ShopsPage() {
               </div>
             </Alert>
           ) : shops === null ? (
-            <LoadingState message="Finding barbershops..." />
+            <>
+              <ShopCardSkeleton />
+              <ShopCardSkeleton />
+              <ShopCardSkeleton />
+            </>
           ) : shops.length === 0 ? (
             <EmptyState
               title={hasFilters ? "No shops match your search" : "No shops available yet"}
@@ -166,13 +170,18 @@ export default function ShopsPage() {
                   ? "Paused"
                   : formatWaitEstimate(shop.queue.estimated_wait_minutes, shop.queue.estimate_note);
 
+              const ctaText = !shop.is_open
+                ? "View Hours & Book"
+                : shop.queue_paused || !shop.allow_walkins
+                  ? "Book Time Slot"
+                  : "Book or Join Queue";
+              const isSecondaryCta = !shop.is_open || shop.queue_paused;
+
               return (
-                <article className="shop-row-card" key={shop.slug}>
+                <Link to={`/shops/${shop.slug}`} className="shop-row-card" key={shop.slug}>
                   <div>
                     <div className="shop-title-line">
-                      <h2>
-                        <Link to={`/shops/${shop.slug}`}>{shop.name}</Link>
-                      </h2>
+                      <h2 className="shop-title-text">{shop.name}</h2>
                       <StatusBadge status={badgeStatus} />
                       {shop.is_demo && <span className="badge">Demo</span>}
                     </div>
@@ -183,12 +192,22 @@ export default function ShopsPage() {
                       </span>
                       <span>
                         <Icon name="scissors" className="icon-sm" /> {shop.services_count} services
-                        {shop.starting_price_inr !== null ? ` from ${formatInr(shop.starting_price_inr)}` : ""}
+                        {shop.starting_price_inr !== null && (
+                          <>
+                            {" \u00b7 "}
+                            <span className="shop-price-highlight">From {formatInr(shop.starting_price_inr)}</span>
+                          </>
+                        )}
                       </span>
                     </div>
                     {shop.queue_paused && shop.pause_reason && (
                       <p style={{ margin: "8px 0 0", fontSize: "0.84rem", color: "var(--warning)" }}>
-                        {shop.pause_reason}
+                        Queue paused: {shop.pause_reason}
+                      </p>
+                    )}
+                    {!shop.is_open && (
+                      <p style={{ margin: "8px 0 0", fontSize: "0.84rem", color: "var(--danger)" }}>
+                        Currently closed for walk-ins. You can still book an upcoming slot.
                       </p>
                     )}
                   </div>
@@ -204,18 +223,18 @@ export default function ShopsPage() {
                     </div>
                     <div>
                       <span className="stat-item-label">Est. wait</span>
-                      <span className="stat-item-value" style={{ fontSize: "0.92rem" }}>
+                      <span className="stat-item-value" style={{ fontSize: "0.94rem" }}>
                         {waitText}
                       </span>
                     </div>
                   </div>
 
                   <div>
-                    <Link to={`/shops/${shop.slug}`} className="btn btn-primary btn-full">
-                      Book or Join Queue <Icon name="arrowRight" className="icon-sm" />
-                    </Link>
+                    <span className={`shop-cta-label ${isSecondaryCta ? "secondary" : ""}`}>
+                      {ctaText} <Icon name="arrowRight" className="icon-sm" />
+                    </span>
                   </div>
-                </article>
+                </Link>
               );
             })
           )}
