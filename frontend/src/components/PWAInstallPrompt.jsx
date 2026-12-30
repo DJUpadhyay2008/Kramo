@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import {
   isDismissedRecently,
@@ -14,19 +14,21 @@ import { Dialog } from "./ui/Dialog.jsx";
 
 export function PWAInstallPrompt() {
   const { pathname } = useLocation();
-  const deferredPromptRef = useRef(null);
 
-  const [hasNativePrompt, setHasNativePrompt] = useState(false);
+  const [hasNativePrompt, setHasNativePrompt] = useState(
+    () => typeof window !== "undefined" && Boolean(window.__kramoDeferredPrompt)
+  );
   const [iosEligible, setIosEligible] = useState(false);
   const [dismissed, setDismissed] = useState(() => isDismissedRecently());
   const [installed, setInstalled] = useState(() => isStandaloneMode());
-  const [navCount, setNavCount] = useState(0);
+  const [readyToShow, setReadyToShow] = useState(false);
   const [showIosGuide, setShowIosGuide] = useState(false);
   const [installing, setInstalling] = useState(false);
 
   useEffect(() => {
-    setNavCount((c) => c + 1);
-  }, [pathname]);
+    const timer = window.setTimeout(() => setReadyToShow(true), 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     if (isStandaloneMode()) {
@@ -38,35 +40,44 @@ export function PWAInstallPrompt() {
       setIosEligible(true);
     }
 
+    if (window.__kramoDeferredPrompt) {
+      setHasNativePrompt(true);
+    }
+
+    const onPromptReady = () => {
+      setHasNativePrompt(Boolean(window.__kramoDeferredPrompt));
+    };
+
     const onBeforeInstallPrompt = (e) => {
       e.preventDefault();
-      deferredPromptRef.current = e;
+      window.__kramoDeferredPrompt = e;
       setHasNativePrompt(true);
     };
 
     const onAppInstalled = () => {
-      deferredPromptRef.current = null;
+      window.__kramoDeferredPrompt = null;
       setHasNativePrompt(false);
       setInstalled(true);
       setShowIosGuide(false);
       recordInstalled();
     };
 
+    window.addEventListener("kramo-pwa-prompt-ready", onPromptReady);
+    window.addEventListener("kramo-pwa-installed", onAppInstalled);
     window.addEventListener("beforeinstallprompt", onBeforeInstallPrompt);
     window.addEventListener("appinstalled", onAppInstalled);
     return () => {
+      window.removeEventListener("kramo-pwa-prompt-ready", onPromptReady);
+      window.removeEventListener("kramo-pwa-installed", onAppInstalled);
       window.removeEventListener("beforeinstallprompt", onBeforeInstallPrompt);
       window.removeEventListener("appinstalled", onAppInstalled);
     };
   }, []);
 
-  const meaningfulEngagement =
-    navCount >= 2 || pathname.startsWith("/ticket") || pathname === "/dashboard";
-
   const canShowBanner =
+    readyToShow &&
     !installed &&
     !dismissed &&
-    meaningfulEngagement &&
     !isInterruptedRoute(pathname) &&
     (hasNativePrompt || iosEligible);
 
@@ -80,15 +91,15 @@ export function PWAInstallPrompt() {
   };
 
   const handleInstallClick = async () => {
-    if (hasNativePrompt && deferredPromptRef.current) {
+    const promptEvent = window.__kramoDeferredPrompt;
+    if (hasNativePrompt && promptEvent) {
       setInstalling(true);
       try {
-        await deferredPromptRef.current.prompt();
-        const choice = await deferredPromptRef.current.userChoice;
-        if (choice?.outcome === "accepted") {
-          deferredPromptRef.current = null;
-          setHasNativePrompt(false);
-        } else {
+        await promptEvent.prompt();
+        const choice = await promptEvent.userChoice;
+        window.__kramoDeferredPrompt = null;
+        setHasNativePrompt(false);
+        if (choice?.outcome !== "accepted") {
           recordDismissal();
           setDismissed(true);
         }

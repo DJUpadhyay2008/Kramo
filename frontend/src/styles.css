@@ -2175,6 +2175,11 @@ textarea:focus-visible {
     align-items: stretch;
   }
 
+  .demo-cred-row > div {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
   .demo-cred-row .btn {
     width: 100%;
   }
