@@ -71,10 +71,14 @@ class QueueEventBus:
         for loop, q in targets:
             if loop.is_closed():
                 continue
-            if running_loop is loop:
-                self._enqueue(q, message)
-            else:
-                loop.call_soon_threadsafe(self._enqueue, q, message)
+            try:
+                if running_loop is loop:
+                    self._enqueue(q, message)
+                else:
+                    loop.call_soon_threadsafe(self._enqueue, q, message)
+            except RuntimeError:
+                # Event loop closed during shutdown
+                pass
 
 
 event_bus = QueueEventBus()

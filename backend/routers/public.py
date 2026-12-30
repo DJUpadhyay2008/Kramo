@@ -637,6 +637,7 @@ def check_in_ticket(ticket_code: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Ticket not found.")
 
     branch = db.get(Branch, queue_entry.branch_id if queue_entry else appointment.branch_id)
+    lock_branch_for_update(db, branch.id)
     if not branch.is_open:
         raise HTTPException(status_code=409, detail="Shop is currently closed.")
 
