@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { getStoredUser, getToken } from "../api.js";
+import { getStoredUser, getToken, setStoredUser, setToken, apiRequest } from "../api.js";
 import { Icon } from "./Icon.jsx";
 
 export function Layout({ children }) {
@@ -21,6 +21,21 @@ export function Layout({ children }) {
 
   useEffect(() => {
     const sync = () => setUser(getToken() ? getStoredUser() : null);
+    if (getToken() && !getStoredUser()) {
+      apiRequest("/api/auth/me")
+        .then((me) => {
+          if (me?.user) {
+            setStoredUser(me.user);
+            setUser(me.user);
+          }
+        })
+        .catch((err) => {
+          if (err.status === 401) {
+            setToken("");
+            setUser(null);
+          }
+        });
+    }
     window.addEventListener("kramo-auth-change", sync);
     window.addEventListener("storage", sync);
     return () => {

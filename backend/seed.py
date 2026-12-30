@@ -32,6 +32,98 @@ from backend.queue_engine import (
 )
 
 
+def _ensure_demo_customers(db: Session) -> bool:
+    """Idempotently create demo customer accounts and link them to demo bookings on alkapuri-blade."""
+    ab = db.scalar(select(Branch).where(Branch.slug == "alkapuri-blade", Branch.is_demo.is_(True)))
+    if not ab:
+        return False
+
+    changed = False
+    specs = [
+        ("aarav.demo@example.com", "+91 98250 00444", "Yash Trivedi"),
+        ("siddharth.demo@example.com", "+91 98250 00222", "Siddharth Shah"),
+        ("kabir.demo@example.com", "+91 98250 01414", "Kabir Verma"),
+    ]
+    users_by_email: dict[str, User] = {}
+    for email, phone, full_name in specs:
+        u = db.scalar(select(User).where(User.email == email))
+        if not u:
+            u = User(
+                email=email,
+                phone=phone,
+                password_hash=hash_password("demo-customer-123"),
+                full_name=full_name,
+                role="customer",
+                business_id=None,
+                is_active=True,
+            )
+            db.add(u)
+            db.flush()
+            changed = True
+        users_by_email[email] = u
+
+    cust_a = users_by_email["aarav.demo@example.com"]
+    cust_b = users_by_email["siddharth.demo@example.com"]
+    cust_c = users_by_email["kabir.demo@example.com"]
+
+    a1 = db.scalar(select(Appointment).where(Appointment.ticket_code == "KR-2001"))
+    if a1 and a1.customer_user_id is None:
+        a1.customer_user_id = cust_a.id
+        changed = True
+
+    q2 = db.scalar(select(QueueEntry).where(QueueEntry.ticket_code == "KR-1002"))
+    if q2 and q2.customer_user_id is None:
+        q2.customer_user_id = cust_b.id
+        changed = True
+
+    a_completed = db.scalar(select(Appointment).where(Appointment.ticket_code == "KR-4001"))
+    if not a_completed:
+        svc = db.scalar(select(Service).where(Service.branch_id == ab.id).order_by(Service.id.asc()))
+        barber = db.scalar(select(Barber).where(Barber.branch_id == ab.id).order_by(Barber.id.asc()))
+        if svc:
+            now_utc = utcnow()
+            today = today_ist_str()
+            a_completed = Appointment(
+                ticket_code="KR-4001",
+                branch_id=ab.id,
+                service_id=svc.id,
+                preferred_barber_id=barber.id if barber else None,
+                assigned_barber_id=barber.id if barber else None,
+                customer_user_id=cust_c.id,
+                customer_name=cust_c.full_name,
+                customer_phone=cust_c.phone,
+                customer_email=cust_c.email,
+                scheduled_date=today,
+                scheduled_time="11:00",
+                duration_minutes=svc.duration_minutes,
+                price_inr=svc.price_inr,
+                status="Completed",
+                checked_in_at=now_utc - timedelta(hours=3, minutes=5),
+                started_at=now_utc - timedelta(hours=3),
+                completed_at=now_utc - timedelta(hours=2, minutes=35),
+                notes="Completed earlier today",
+            )
+            db.add(a_completed)
+            db.flush()
+            log_history(
+                db,
+                branch_id=ab.id,
+                ticket_code=a_completed.ticket_code,
+                appointment_id=a_completed.id,
+                event_type="completed",
+                previous_status="In Service",
+                new_status="Completed",
+                actor_role="owner",
+                actor_name="Rohan Patel",
+                details=f"Completed {svc.name} for {cust_c.full_name}.",
+            )
+            changed = True
+
+    if changed:
+        db.commit()
+    return changed
+
+
 def seed_demo_database(db: Session) -> bool:
     """Populate sample Vadodara shops if the businesses table is empty.
 
@@ -39,7 +131,7 @@ def seed_demo_database(db: Session) -> bool:
     """
     existing = db.scalar(select(Business.id).limit(1))
     if existing is not None:
-        return False
+        return _ensure_demo_customers(db)
 
     today = today_ist_str()
     tomorrow = (now_ist().date() + timedelta(days=1)).isoformat()
