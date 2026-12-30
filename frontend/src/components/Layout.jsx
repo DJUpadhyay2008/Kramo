@@ -8,6 +8,7 @@ export function Layout({ children }) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const currentPath = location.pathname;
+  const isBarberRoute = currentPath === "/barber" || currentPath.startsWith("/barber/");
   const isActive = (prefix) => {
     if (prefix === "/") return currentPath === "/";
     return currentPath === prefix || currentPath.startsWith(`${prefix}/`);
@@ -39,34 +40,52 @@ export function Layout({ children }) {
       <div id="app-shell">
         <header id="site-header" className="site-header">
           <div className="container header-inner">
-            <Link to="/" className="brand" aria-label="Kramo home">
+            <Link to={isBarberRoute ? "/barber" : "/"} className="brand" aria-label="Kramo home">
               <span className="brand-mark">K</span>
-              <span className="brand-name">Kramo</span>
+              <span>Kramo</span>
+              {isBarberRoute && <span className="brand-tag">Shop Portal</span>}
             </Link>
 
-            <nav className="nav-links" aria-label="Primary navigation">
-              <Link to="/" className={isActive("/") ? "active" : ""}>
-                Home
-              </Link>
-              <Link to="/shops" className={isActive("/shops") ? "active" : ""}>
-                Find a shop
-              </Link>
-              <Link to="/ticket" className={isActive("/ticket") ? "active" : ""}>
-                My ticket
-              </Link>
-              <a href="/#how-it-works" onClick={handleHowItWorks}>
-                How it works
-              </a>
-            </nav>
-
-            <div className="header-actions">
-              <Link to="/barber/login" className="btn btn-ghost btn-sm">
-                For barbers
-              </Link>
-              <Link to="/shops" className="btn btn-primary btn-sm">
-                Book now
-              </Link>
-            </div>
+            {isBarberRoute ? (
+              <>
+                <nav className="nav-links" aria-label="Shop portal navigation">
+                  <Link to="/barber" className={currentPath === "/barber" ? "active" : ""}>
+                    Dashboard
+                  </Link>
+                  <Link to="/shops">Customer View</Link>
+                </nav>
+                <div className="header-actions">
+                  <Link to="/" className="btn btn-ghost btn-sm">
+                    Public Site
+                  </Link>
+                </div>
+              </>
+            ) : (
+              <>
+                <nav className="nav-links" aria-label="Primary navigation">
+                  <Link to="/" className={isActive("/") ? "active" : ""}>
+                    Home
+                  </Link>
+                  <Link to="/shops" className={isActive("/shops") ? "active" : ""}>
+                    Shops
+                  </Link>
+                  <Link to="/ticket" className={isActive("/ticket") ? "active" : ""}>
+                    My Ticket
+                  </Link>
+                  <a href="/#how-it-works" onClick={handleHowItWorks}>
+                    How it works
+                  </a>
+                </nav>
+                <div className="header-actions">
+                  <Link to="/barber/login" className="btn btn-ghost btn-sm">
+                    Shop Owners
+                  </Link>
+                  <Link to="/shops" className="btn btn-primary btn-sm">
+                    Book or Join Queue
+                  </Link>
+                </div>
+              </>
+            )}
 
             <button
               type="button"
@@ -80,17 +99,28 @@ export function Layout({ children }) {
           </div>
 
           <div className={`mobile-nav-panel ${mobileOpen ? "open" : ""}`}>
-            <div className="mobile-nav-list">
-              <Link to="/shops">Find a barber shop</Link>
-              <Link to="/ticket">Track my ticket</Link>
-              <a href="/#how-it-works" onClick={handleHowItWorks}>How it works</a>
-              <Link to="/barber/login">Barber &amp; shop owner login</Link>
-              <Link to="/privacy">Privacy Policy</Link>
-              <Link to="/terms">Terms of Service</Link>
-            </div>
-            <Link to="/shops" className="btn btn-primary btn-full">
-              Book or join queue
-            </Link>
+            {isBarberRoute ? (
+              <div className="mobile-nav-list">
+                <Link to="/barber">Shop Dashboard</Link>
+                <Link to="/shops">Customer Shop List</Link>
+                <Link to="/">Kramo Home</Link>
+              </div>
+            ) : (
+              <>
+                <div className="mobile-nav-list">
+                  <Link to="/">Home</Link>
+                  <Link to="/shops">Find a Barbershop</Link>
+                  <Link to="/ticket">Track My Ticket</Link>
+                  <a href="/#how-it-works" onClick={handleHowItWorks}>
+                    How it works
+                  </a>
+                  <Link to="/barber/login">Shop Owner Sign In</Link>
+                </div>
+                <Link to="/shops" className="btn btn-primary btn-full">
+                  Book or Join Queue
+                </Link>
+              </>
+            )}
           </div>
         </header>
 
@@ -104,10 +134,10 @@ export function Layout({ children }) {
               <div>
                 <Link to="/" className="brand">
                   <span className="brand-mark">K</span>
-                  <span className="brand-name">Kramo</span>
+                  <span>Kramo</span>
                 </Link>
                 <p className="footer-brand-desc">
-                  Less waiting. More certainty. Simple appointment booking and live queue tracking for barber shops in Vadodara.
+                  Less waiting. More certainty. Simple appointment booking and live queue tracking for barbershops in Vadodara.
                 </p>
               </div>
 
@@ -115,22 +145,24 @@ export function Layout({ children }) {
                 <h4>Customers</h4>
                 <ul>
                   <li>
-                    <Link to="/shops">Browse barber shops</Link>
+                    <Link to="/shops">Find a barbershop</Link>
                   </li>
                   <li>
                     <Link to="/ticket">Track my ticket</Link>
                   </li>
                   <li>
-                    <a href="/#how-it-works" onClick={handleHowItWorks}>How it works</a>
+                    <a href="/#how-it-works" onClick={handleHowItWorks}>
+                      How it works
+                    </a>
                   </li>
                 </ul>
               </div>
 
               <div className="footer-col">
-                <h4>For shops</h4>
+                <h4>For Shops</h4>
                 <ul>
                   <li>
-                    <Link to="/barber/login">Barber sign in</Link>
+                    <Link to="/barber/login">Owner sign in</Link>
                   </li>
                   <li>
                     <Link to="/barber">Shop dashboard</Link>
@@ -139,7 +171,7 @@ export function Layout({ children }) {
               </div>
 
               <div className="footer-col">
-                <h4>Support</h4>
+                <h4>Legal</h4>
                 <ul>
                   <li>
                     <Link to="/privacy">Privacy Policy</Link>
@@ -153,29 +185,27 @@ export function Layout({ children }) {
 
             <div className="footer-bottom">
               <span>&copy; 2026 Kramo &middot; Vadodara, Gujarat</span>
-              <span>Built for faster, stress-free haircuts</span>
+              <span>Appointment &amp; walk-in queue platform</span>
             </div>
           </div>
         </footer>
 
-        <nav className="mobile-bottom-nav" aria-label="Quick navigation">
-          <Link to="/" className={`bottom-nav-item ${isActive("/") ? "active" : ""}`}>
-            <Icon name="home" className="icon-sm" />
-            <span>Home</span>
-          </Link>
-          <Link to="/shops" className={`bottom-nav-item ${isActive("/shops") ? "active" : ""}`}>
-            <Icon name="scissors" className="icon-sm" />
-            <span>Shops</span>
-          </Link>
-          <Link to="/ticket" className={`bottom-nav-item ${isActive("/ticket") ? "active" : ""}`}>
-            <Icon name="ticket" className="icon-sm" />
-            <span>Ticket</span>
-          </Link>
-          <Link to="/barber" className={`bottom-nav-item ${isActive("/barber") ? "active" : ""}`}>
-            <Icon name="user" className="icon-sm" />
-            <span>Barber</span>
-          </Link>
-        </nav>
+        {!isBarberRoute && (
+          <nav className="mobile-bottom-nav" aria-label="Customer quick navigation">
+            <Link to="/" className={`bottom-nav-item ${isActive("/") ? "active" : ""}`}>
+              <Icon name="home" className="icon-sm" />
+              <span>Home</span>
+            </Link>
+            <Link to="/shops" className={`bottom-nav-item ${isActive("/shops") ? "active" : ""}`}>
+              <Icon name="scissors" className="icon-sm" />
+              <span>Shops</span>
+            </Link>
+            <Link to="/ticket" className={`bottom-nav-item ${isActive("/ticket") ? "active" : ""}`}>
+              <Icon name="ticket" className="icon-sm" />
+              <span>My Ticket</span>
+            </Link>
+          </nav>
+        )}
       </div>
     </>
   );

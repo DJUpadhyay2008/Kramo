@@ -2,9 +2,14 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { apiRequest, subscribeEvents } from "../api.js";
 import { Icon } from "../components/Icon.jsx";
-import { Modal } from "../components/Modal.jsx";
 import { StatusBadge } from "../components/StatusBadge.jsx";
 import { useToast } from "../components/Toast.jsx";
+import { Alert } from "../components/ui/Alert.jsx";
+import { Button } from "../components/ui/Button.jsx";
+import { Dialog } from "../components/ui/Dialog.jsx";
+import { Input } from "../components/ui/Input.jsx";
+import { LoadingState } from "../components/ui/LoadingState.jsx";
+import { Select } from "../components/ui/Select.jsx";
 import {
   formatDateLabel,
   formatInr,
@@ -20,7 +25,7 @@ function TicketLookup() {
   const saved = getSavedTickets();
 
   useEffect(() => {
-    document.title = "Track Ticket | Kramo";
+    document.title = "My Ticket | Kramo";
   }, []);
 
   const handleSubmit = (e) => {
@@ -37,49 +42,46 @@ function TicketLookup() {
           <div className="breadcrumb">
             <Link to="/">Home</Link>
             <span>/</span>
-            <span>Track ticket</span>
+            <span>My Ticket</span>
           </div>
           <h1>Track your ticket</h1>
-          <p>Enter your digital ticket code to view live queue position, estimated wait time, check in, or cancel/reschedule.</p>
+          <p>Enter your ticket code to see your place in line, check in at the shop, or reschedule.</p>
         </div>
       </div>
 
-      <div className="container container-narrow" style={{ paddingTop: "32px", paddingBottom: "64px" }}>
+      <div className="container container-narrow" style={{ paddingTop: "28px", paddingBottom: "64px" }}>
         <section className="panel">
           <form onSubmit={handleSubmit} style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "flex-end" }}>
-            <div className="form-group" style={{ flex: "1 1 240px", marginBottom: 0 }}>
+            <div className="form-group" style={{ flex: "1 1 220px", marginBottom: 0 }}>
               <label className="form-label" htmlFor="lookup-code-input">Ticket code</label>
               <input
                 type="text"
                 id="lookup-code-input"
                 className="input mono"
+                autoCapitalize="characters"
                 placeholder="e.g. KR-1002"
                 required
                 value={codeInput}
                 onChange={(e) => setCodeInput(e.target.value)}
               />
             </div>
-            <button type="submit" className="btn btn-primary">Look up ticket</button>
+            <Button type="submit" variant="primary">
+              Find Ticket
+            </Button>
           </form>
-          <p className="form-hint" style={{ margin: "12px 0 0" }}>
-            Demo sample tickets to try:{" "}
-            <Link to="/ticket/KR-1002" className="mono" style={{ color: "var(--accent)", textDecoration: "underline" }}>KR-1002</Link> (walk-in queue),{" "}
-            <Link to="/ticket/KR-2001" className="mono" style={{ color: "var(--accent)", textDecoration: "underline" }}>KR-2001</Link> (confirmed appointment),{" "}
-            <Link to="/ticket/KR-3001" className="mono" style={{ color: "var(--accent)", textDecoration: "underline" }}>KR-3001</Link> (pending admin approval).
-          </p>
         </section>
 
         {saved.length > 0 && (
           <section className="panel">
             <div className="panel-header">
-              <h2>Recent tickets in this browser</h2>
+              <h2>Recent tickets on this device</h2>
             </div>
             <div className="saved-ticket-list">
               {saved.map((t) => (
                 <Link key={t.ticket_code} to={`/ticket/${t.ticket_code}`} className="saved-ticket-row">
                   <div>
                     <span className="mono" style={{ fontWeight: 700 }}>{t.ticket_code}</span>
-                    <span style={{ marginLeft: "8px", color: "var(--ink-secondary)", fontSize: "0.86rem" }}>
+                    <span style={{ marginLeft: "10px", color: "var(--ink-secondary)", fontSize: "0.88rem" }}>
                       {t.shop_name}
                     </span>
                   </div>
@@ -166,17 +168,16 @@ export default function TicketPage() {
   if (error) {
     return (
       <div className="container container-narrow" style={{ padding: "48px 24px" }}>
-        <div className="alert alert-error" style={{ marginBottom: "16px" }}>
-          <Icon name="alertCircle" className="icon-sm" />
-          <span>{error}</span>
-        </div>
+        <Alert variant="error" style={{ marginBottom: "16px" }}>
+          {error}
+        </Alert>
         <Link to="/ticket" className="btn btn-secondary">Try another ticket code</Link>
       </div>
     );
   }
 
   if (!ticket) {
-    return <div className="container loading-state">Loading ticket {codeParam}...</div>;
+    return <LoadingState message={`Loading ticket ${codeParam}...`} />;
   }
 
   const appt = ticket.appointment;
@@ -188,7 +189,7 @@ export default function TicketPage() {
       const updated = await apiRequest(`/api/tickets/${encodeURIComponent(codeParam)}/check-in`, { method: "POST" });
       saveTicketRef(updated);
       setTicket(updated);
-      showToast("Checked in. The barber can see you have arrived.");
+      showToast("Checked in! The barber knows you've arrived.");
     } catch (err) {
       showToast(err.message, true);
     } finally {
@@ -216,7 +217,7 @@ export default function TicketPage() {
 
   const handleReschedule = async () => {
     if (!reschedTime) {
-      showToast("Select an open time slot first.", true);
+      showToast("Pick an open time slot first.", true);
       return;
     }
     setBusy(true);
@@ -228,7 +229,7 @@ export default function TicketPage() {
       saveTicketRef(updated);
       setTicket(updated);
       setShowReschedModal(false);
-      showToast(`Rescheduled to ${reschedDate} at ${reschedTime}.`);
+      showToast(`Moved to ${reschedDate} at ${reschedTime}.`);
     } catch (err) {
       showToast(err.message, true);
     } finally {
@@ -243,21 +244,21 @@ export default function TicketPage() {
           <div className="breadcrumb">
             <Link to="/">Home</Link>
             <span>/</span>
-            <Link to="/ticket">Track ticket</Link>
+            <Link to="/ticket">My Ticket</Link>
             <span>/</span>
             <span className="mono">{ticket.ticket_code}</span>
           </div>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", flexWrap: "wrap" }}>
-            <h1 style={{ margin: 0 }}>Digital queue ticket</h1>
+            <h1 style={{ margin: 0 }}>Your Ticket</h1>
             <span className="live-indicator">
               <span className={`live-square ${live ? "" : "offline"}`} />
-              {live ? "Live updates" : "Manual refresh"}
+              {live ? "Updating live" : "Connecting"}
             </span>
           </div>
         </div>
       </div>
 
-      <div className="container container-narrow" style={{ paddingTop: "28px", paddingBottom: "56px" }}>
+      <div className="container container-narrow" style={{ paddingTop: "24px", paddingBottom: "56px" }}>
         <article className="ticket-card">
           <div className="ticket-top">
             <div>
@@ -266,9 +267,9 @@ export default function TicketPage() {
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
               <StatusBadge status={ticket.status} />
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => loadTicket().catch((e) => showToast(e.message, true))}>
+              <Button variant="secondary" size="sm" onClick={() => loadTicket().catch((e) => showToast(e.message, true))}>
                 <Icon name="refresh" className="icon-sm" /> Refresh
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -276,14 +277,14 @@ export default function TicketPage() {
             {!["Declined", "Cancelled", "No-show"].includes(ticket.status) && (() => {
               const stageMap = {
                 "Pending Approval": 1,
-                "Confirmed": 2,
-                "Waiting": 2,
-                "Arrived": 2,
+                Confirmed: 2,
+                Waiting: 2,
+                Arrived: 2,
                 "In Service": 3,
-                "Completed": 4,
+                Completed: 4,
               };
               const stage = stageMap[ticket.status] || 1;
-              const steps = ["Requested", "Approved", "In chair", "Done"];
+              const steps = ["Requested", "Confirmed", "In Chair", "Done"];
               return (
                 <div className="ticket-stepper" aria-label="Ticket progress">
                   {steps.map((label, idx) => {
@@ -299,39 +300,37 @@ export default function TicketPage() {
                 </div>
               );
             })()}
+
             {ticket.status === "Pending Approval" && (
-              <div className="alert alert-warning" style={{ marginBottom: "18px" }}>
-                <Icon name="clock" className="icon-sm" />
-                <span>
-                  <strong>Pending admin approval:</strong> Your request has been sent to the shop admin. You will be able to check in once it is approved. This page updates automatically.
-                </span>
-              </div>
+              <Alert variant="warning" style={{ marginBottom: "18px" }}>
+                <strong>Waiting for shop confirmation:</strong> The shop will accept or reply shortly. This page updates automatically.
+              </Alert>
+            )}
+            {(ticket.status === "Confirmed" || ticket.status === "Waiting") && (
+              <Alert variant="info" style={{ marginBottom: "18px" }}>
+                <strong>Next step:</strong> Show code <span className="mono">{ticket.ticket_code}</span> when you reach {ticket.branch.name}
+                {ticket.actions.can_check_in ? ", or tap “I've Arrived” below once you're at the shop." : "."}
+              </Alert>
             )}
             {ticket.status === "Declined" && (
-              <div className="alert alert-error" style={{ marginBottom: "18px" }}>
-                <Icon name="alertCircle" className="icon-sm" />
-                <span>
-                  <strong>Request declined:</strong> {ticket.status_reason || "The shop admin could not accept this request."} You can choose another time or shop anytime.
-                </span>
-              </div>
+              <Alert variant="error" style={{ marginBottom: "18px" }}>
+                <strong>Request declined:</strong> {ticket.status_reason || "The shop could not accept this request."} You can pick another time or shop anytime.
+              </Alert>
             )}
             {ticket.branch.queue_paused && isActiveQueue && (
-              <div className="alert alert-warning" style={{ marginBottom: "18px" }}>
-                <Icon name="pause" className="icon-sm" />
-                <span>
-                  <strong>Shop queue paused:</strong> {ticket.branch.pause_reason || "Updates will resume shortly."}
-                </span>
-              </div>
+              <Alert variant="warning" style={{ marginBottom: "18px" }}>
+                <strong>Queue paused:</strong> {ticket.branch.pause_reason || "Updates will resume shortly."}
+              </Alert>
             )}
 
             <div className="ticket-kpi-strip">
               <div className="ticket-kpi">
                 <span className="ticket-kpi-label">
                   {ticket.status === "Pending Approval"
-                    ? "Approval status"
+                    ? "Status"
                     : ticket.kind === "appointment" && !ticket.queue.in_queue
-                      ? "Scheduled slot"
-                      : "Queue position"}
+                      ? "Booked time"
+                      : "Your Position"}
                 </span>
                 <span className="ticket-kpi-val">
                   {ticket.status === "Pending Approval"
@@ -342,19 +341,19 @@ export default function TicketPage() {
                         ? `#${ticket.queue.position}`
                         : appt
                           ? appt.scheduled_time
-                          : "N/A"}
+                          : "—"}
                 </span>
               </div>
               <div className="ticket-kpi">
-                <span className="ticket-kpi-label">People ahead</span>
+                <span className="ticket-kpi-label">Ahead of you</span>
                 <span className="ticket-kpi-val">
                   {ticket.queue.customers_ahead !== null && ticket.queue.customers_ahead !== undefined
-                    ? ticket.queue.customers_ahead
-                    : "N/A"}
+                    ? `${ticket.queue.customers_ahead} ${ticket.queue.customers_ahead === 1 ? "person" : "people"}`
+                    : "—"}
                 </span>
               </div>
               <div className="ticket-kpi">
-                <span className="ticket-kpi-label">Wait estimate</span>
+                <span className="ticket-kpi-label">Estimated wait</span>
                 <span className="ticket-kpi-val" style={{ fontSize: "1.05rem" }}>
                   {ticket.status === "Pending Approval"
                     ? "After approval"
@@ -368,7 +367,7 @@ export default function TicketPage() {
                             ? formatWaitEstimate(ticket.queue.estimated_wait_minutes, ticket.queue.estimate_note)
                             : appt
                               ? formatDateLabel(appt.scheduled_date)
-                              : "N/A"}
+                              : "—"}
                 </span>
               </div>
             </div>
@@ -398,53 +397,50 @@ export default function TicketPage() {
 
               {appt && (
                 <>
-                  <span className="kv-label">Appointment time</span>
+                  <span className="kv-label">Time slot</span>
                   <span className="kv-value mono">{appt.scheduled_date} at {appt.scheduled_time} IST</span>
-                  <span className="kv-label">Grace period</span>
+                  <span className="kv-label">Hold window</span>
                   <span className="kv-value">
                     {ticket.branch.grace_period_minutes} min
-                    {appt.grace_expires_at ? ` (held until ${formatTimestamp(appt.grace_expires_at)})` : ""}
+                    {appt.grace_expires_at ? ` (until ${formatTimestamp(appt.grace_expires_at)})` : ""}
                   </span>
-                  <span className="kv-label">Deposit</span>
-                  <span className="kv-value">None required</span>
                 </>
               )}
 
-              <span className="kv-label">Type</span>
+              <span className="kv-label">Visit type</span>
               <span className="kv-value">
-                {ticket.kind === "appointment" ? "Booked appointment" : "Walk-in queue ticket"}
+                {ticket.kind === "appointment" ? "Booked appointment" : "Walk-in queue"}
               </span>
             </div>
 
             <p className="form-hint" style={{ margin: "0 0 20px" }}>
-              Estimated waiting times are calculated from customers ahead, service durations, and barbers on duty. They are estimates, not guaranteed start times.
+              Waiting times are estimates based on people ahead and barbers on duty.
             </p>
 
             <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
               {ticket.actions.can_check_in && (
-                <button type="button" className="btn btn-primary" disabled={busy} onClick={handleCheckIn}>
-                  <Icon name="check" className="icon-sm" /> I have arrived (check in)
-                </button>
+                <Button variant="olive" disabled={busy} onClick={handleCheckIn}>
+                  <Icon name="check" className="icon-sm" /> I've Arrived
+                </Button>
               )}
               {ticket.actions.can_reschedule && (
-                <button
-                  type="button"
-                  className="btn btn-secondary"
+                <Button
+                  variant="secondary"
                   onClick={() => {
                     setReschedDate(ticket.appointment?.scheduled_date || meta?.today_ist || "");
                     setShowReschedModal(true);
                   }}
                 >
-                  <Icon name="calendar" className="icon-sm" /> Reschedule slot
-                </button>
+                  <Icon name="calendar" className="icon-sm" /> Reschedule
+                </Button>
               )}
               {ticket.actions.can_cancel && (
-                <button type="button" className="btn btn-danger" onClick={() => setShowCancelModal(true)}>
-                  Cancel ticket
-                </button>
+                <Button variant="danger" onClick={() => setShowCancelModal(true)}>
+                  Cancel Ticket
+                </Button>
               )}
               <Link to={`/shops/${ticket.branch.slug}`} className="btn btn-secondary">
-                Back to shop
+                View Shop
               </Link>
             </div>
           </div>
@@ -452,56 +448,51 @@ export default function TicketPage() {
       </div>
 
       {showCancelModal && (
-        <Modal title={`Cancel ${ticket.ticket_code}`} onClose={() => setShowCancelModal(false)}>
+        <Dialog title={`Cancel ${ticket.ticket_code}?`} onClose={() => setShowCancelModal(false)}>
           <p style={{ marginTop: 0, fontSize: "0.9rem", color: "var(--ink-secondary)" }}>
-            Cancelling releases your slot immediately so another customer can use it.
+            Cancelling frees up your spot right away so another customer can take it.
           </p>
-          <div className="form-group">
-            <label className="form-label" htmlFor="cancel-reason-input">Reason (optional)</label>
-            <input
-              type="text"
-              id="cancel-reason-input"
-              className="input"
-              placeholder="Plans changed"
-              maxLength={200}
-              value={cancelReason}
-              onChange={(e) => setCancelReason(e.target.value)}
-            />
-          </div>
+          <Input
+            id="cancel-reason-input"
+            label="Reason (optional)"
+            type="text"
+            placeholder="Plans changed"
+            maxLength={200}
+            value={cancelReason}
+            onChange={(e) => setCancelReason(e.target.value)}
+          />
           <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end" }}>
-            <button type="button" className="btn btn-secondary" onClick={() => setShowCancelModal(false)}>
-              Keep ticket
-            </button>
-            <button type="button" className="btn btn-danger" disabled={busy} onClick={handleCancel}>
-              Confirm cancellation
-            </button>
+            <Button variant="secondary" onClick={() => setShowCancelModal(false)}>
+              Keep Ticket
+            </Button>
+            <Button variant="danger" disabled={busy} onClick={handleCancel}>
+              {busy ? "Cancelling..." : "Confirm Cancel"}
+            </Button>
           </div>
-        </Modal>
+        </Dialog>
       )}
 
       {showReschedModal && (
-        <Modal title={`Reschedule ${ticket.ticket_code}`} onClose={() => setShowReschedModal(false)}>
+        <Dialog title={`Reschedule ${ticket.ticket_code}`} onClose={() => setShowReschedModal(false)}>
+          <Select
+            id="resched-date"
+            label="New date"
+            value={reschedDate}
+            onChange={(e) => setReschedDate(e.target.value)}
+          >
+            {(meta?.bookable_dates || []).map((d) => (
+              <option key={d} value={d}>{formatDateLabel(d)}</option>
+            ))}
+          </Select>
+
           <div className="form-group">
-            <label className="form-label" htmlFor="resched-date">New date</label>
-            <select
-              id="resched-date"
-              className="select"
-              value={reschedDate}
-              onChange={(e) => setReschedDate(e.target.value)}
-            >
-              {(meta?.bookable_dates || []).map((d) => (
-                <option key={d} value={d}>{formatDateLabel(d)}</option>
-              ))}
-            </select>
-          </div>
-          <div className="form-group">
-            <label className="form-label">Available slots (IST)</label>
+            <label className="form-label">Available times (IST)</label>
             {!reschedSlots ? (
-              <span className="form-hint">Checking open slots...</span>
+              <span className="form-hint">Checking open times...</span>
             ) : (reschedSlots.slots || []).every((s) => !s.available) ? (
-              <div className="alert alert-warning" style={{ padding: "8px 10px", fontSize: "0.82rem" }}>
+              <Alert variant="warning" style={{ padding: "8px 10px", fontSize: "0.84rem" }}>
                 {reschedSlots.reason || "No open slots on this date."}
-              </div>
+              </Alert>
             ) : (
               <div className="slot-grid">
                 {reschedSlots.slots.map((s) => (
@@ -519,11 +510,14 @@ export default function TicketPage() {
             )}
           </div>
           <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end", marginTop: "16px" }}>
-            <button type="button" className="btn btn-primary" disabled={busy} onClick={handleReschedule}>
-              Save new time
-            </button>
+            <Button variant="secondary" onClick={() => setShowReschedModal(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" disabled={busy} onClick={handleReschedule}>
+              {busy ? "Saving..." : "Save New Time"}
+            </Button>
           </div>
-        </Modal>
+        </Dialog>
       )}
     </>
   );

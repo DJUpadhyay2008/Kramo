@@ -5,19 +5,19 @@ export function formatWaitEstimate(minutes, note = "") {
     return note || "Unavailable";
   }
   if (minutes <= 0) {
-    return "Ready now (est.)";
+    return "No wait";
   }
   if (minutes < 60) {
-    return `Est. ${minutes} min`;
+    return `~${minutes} min wait`;
   }
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  return m === 0 ? `Est. ${h} hr` : `Est. ${h} hr ${m} min`;
+  return m === 0 ? `~${h} hr wait` : `~${h} hr ${m} min`;
 }
 
 export function formatInr(amount) {
   if (amount === null || amount === undefined) return "N/A";
-  return `Rs. ${Number(amount).toLocaleString("en-IN")}`;
+  return `₹${Number(amount).toLocaleString("en-IN")}`;
 }
 
 export function formatDateLabel(isoDate) {
@@ -59,7 +59,7 @@ export function saveTicketRef(ticket) {
     const existing = getSavedTickets().filter((t) => t.ticket_code !== ticket.ticket_code);
     existing.unshift({
       ticket_code: ticket.ticket_code,
-      shop_name: ticket.branch?.name || "Barber shop",
+      shop_name: ticket.branch?.name || "Barbershop",
       service_name: ticket.service?.name || "",
       status: ticket.status || "",
       saved_at: new Date().toISOString(),

@@ -4,6 +4,11 @@ import { apiRequest, subscribeEvents } from "../api.js";
 import { Icon } from "../components/Icon.jsx";
 import { StatusBadge } from "../components/StatusBadge.jsx";
 import { useToast } from "../components/Toast.jsx";
+import { Alert } from "../components/ui/Alert.jsx";
+import { Button } from "../components/ui/Button.jsx";
+import { Input } from "../components/ui/Input.jsx";
+import { LoadingState } from "../components/ui/LoadingState.jsx";
+import { Select } from "../components/ui/Select.jsx";
 import { formatDateLabel, formatInr, formatWaitEstimate, saveTicketRef } from "../utils.js";
 
 export default function ShopDetailPage() {
@@ -16,7 +21,7 @@ export default function ShopDetailPage() {
   const [loadError, setLoadError] = useState("");
   const [live, setLive] = useState(false);
 
-  const [mode, setMode] = useState("appointment");
+  const [mode, setMode] = useState("appointment"); // appointment | queue
   const [selectedServiceId, setSelectedServiceId] = useState(null);
   const [selectedBarberId, setSelectedBarberId] = useState("");
   const [selectedDate, setSelectedDate] = useState("");
@@ -36,7 +41,7 @@ export default function ShopDetailPage() {
   const loadShop = useCallback(async () => {
     const data = await apiRequest(`/api/shops/${encodeURIComponent(slug)}`);
     setShop(data);
-    document.title = `${data.name} | Kramo Barber Edition`;
+    document.title = `${data.name} | Kramo`;
     setSelectedServiceId((prev) => prev || data.services[0]?.id || null);
   }, [slug]);
 
@@ -47,7 +52,7 @@ export default function ShopDetailPage() {
         if (!active) return;
         setMeta(m);
         setShop(s);
-        document.title = `${s.name} | Kramo Barber Edition`;
+        document.title = `${s.name} | Kramo`;
         setSelectedServiceId(s.services[0]?.id || null);
         setSelectedDate(m.bookable_dates?.[0] || m.today_ist);
       })
@@ -102,10 +107,7 @@ export default function ShopDetailPage() {
   if (loadError) {
     return (
       <div className="container" style={{ padding: "48px 24px" }}>
-        <div className="alert alert-error">
-          <Icon name="alertCircle" className="icon-sm" />
-          <span>{loadError}</span>
-        </div>
+        <Alert variant="error">{loadError}</Alert>
         <p style={{ marginTop: "16px" }}>
           <Link to="/shops" className="btn btn-secondary">Back to all shops</Link>
         </p>
@@ -114,7 +116,7 @@ export default function ShopDetailPage() {
   }
 
   if (!shop || !meta) {
-    return <div className="container loading-state">Loading shop details...</div>;
+    return <LoadingState message="Loading shop details..." />;
   }
 
   const queueStatus = !shop.is_open ? "Closed" : shop.queue_paused ? "Paused" : "Open";
@@ -124,8 +126,20 @@ export default function ShopDetailPage() {
   const handleAppointmentSubmit = async (e) => {
     e.preventDefault();
     setFormError("");
+    if (!selectedServiceId) {
+      setFormError("Please choose a service first.");
+      return;
+    }
     if (!selectedTime) {
-      setFormError("Please select an available time slot.");
+      setFormError("Please pick an available time slot.");
+      return;
+    }
+    if (!name.trim()) {
+      setFormError("Please enter your name.");
+      return;
+    }
+    if (!phone.trim()) {
+      setFormError("Please enter your phone number.");
       return;
     }
     setSubmitting(true);
@@ -137,14 +151,14 @@ export default function ShopDetailPage() {
           preferred_barber_id: selectedBarberId ? Number(selectedBarberId) : null,
           scheduled_date: selectedDate,
           scheduled_time: selectedTime,
-          customer_name: name,
-          customer_phone: phone,
+          customer_name: name.trim(),
+          customer_phone: phone.trim(),
           customer_email: email.trim() || null,
-          notes,
+          notes: notes.trim(),
         },
       });
       saveTicketRef(ticket);
-      showToast(`Request submitted (pending approval): ${ticket.ticket_code}`);
+      showToast(`Booking requested! Ticket ${ticket.ticket_code}`);
       navigate(`/ticket/${encodeURIComponent(ticket.ticket_code)}`);
     } catch (err) {
       setFormError(err.message);
@@ -155,6 +169,18 @@ export default function ShopDetailPage() {
   const handleQueueSubmit = async (e) => {
     e.preventDefault();
     setFormError("");
+    if (!selectedServiceId) {
+      setFormError("Please choose a service first.");
+      return;
+    }
+    if (!name.trim()) {
+      setFormError("Please enter your name.");
+      return;
+    }
+    if (!phone.trim()) {
+      setFormError("Please enter your phone number.");
+      return;
+    }
     setSubmitting(true);
     try {
       const ticket = await apiRequest(`/api/shops/${encodeURIComponent(slug)}/queue`, {
@@ -162,12 +188,12 @@ export default function ShopDetailPage() {
         body: {
           service_id: selectedServiceId,
           preferred_barber_id: selectedBarberId ? Number(selectedBarberId) : null,
-          customer_name: name,
-          customer_phone: phone,
+          customer_name: name.trim(),
+          customer_phone: phone.trim(),
         },
       });
       saveTicketRef(ticket);
-      showToast(`Queue request sent (pending approval): ${ticket.ticket_code}`);
+      showToast(`Queue request sent! Ticket ${ticket.ticket_code}`);
       navigate(`/ticket/${encodeURIComponent(ticket.ticket_code)}`);
     } catch (err) {
       setFormError(err.message);
@@ -191,7 +217,7 @@ export default function ShopDetailPage() {
               <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", marginBottom: "6px" }}>
                 <h1 style={{ margin: 0 }}>{shop.name}</h1>
                 <StatusBadge status={queueStatus} />
-                {shop.is_demo && <span className="badge">Sample demo data</span>}
+                {shop.is_demo && <span className="badge">Demo</span>}
               </div>
               <p>{shop.address}</p>
               <div className="shop-meta-line" style={{ marginTop: "10px" }}>
@@ -199,30 +225,27 @@ export default function ShopDetailPage() {
                 <span><Icon name="clock" className="icon-sm" /> Grace period: {shop.grace_period_minutes} min</span>
                 <span className="live-indicator">
                   <span className={`live-square ${live ? "" : "offline"}`} />
-                  {live ? "Live queue" : "Manual refresh"}
+                  {live ? "Live queue" : "Connecting"}
                 </span>
               </div>
             </div>
-            <div style={{ textAlign: "right" }}>
-              <span className="stat-item-label">Current wait estimate</span>
-              <div style={{ fontSize: "1.35rem", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+            <div>
+              <span className="stat-item-label">Current wait</span>
+              <div style={{ fontSize: "1.3rem", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
                 {!shop.is_open
                   ? "Closed"
                   : shop.queue_paused
                     ? "Queue paused"
                     : formatWaitEstimate(shop.queue.estimated_wait_minutes, shop.queue.estimate_note)}
               </div>
-              <span className="form-hint">Estimate only, not guaranteed</span>
+              <span className="form-hint">Estimate only</span>
             </div>
           </div>
           {shop.queue_paused && (
-            <div className="alert alert-warning" style={{ marginTop: "16px" }}>
-              <Icon name="pause" className="icon-sm" />
-              <div>
-                <strong>Walk-in queue is paused:</strong>{" "}
-                {shop.pause_reason || "The shop is temporarily pausing new walk-in tickets."} Advance appointments are still open.
-              </div>
-            </div>
+            <Alert variant="warning" style={{ marginTop: "16px" }}>
+              <strong>Walk-in queue is paused:</strong>{" "}
+              {shop.pause_reason || "New walk-in tickets are temporarily paused."} You can still book an advance appointment.
+            </Alert>
           )}
         </div>
       </div>
@@ -231,36 +254,29 @@ export default function ShopDetailPage() {
         <div>
           <section className="panel">
             <div className="panel-header">
-              <h2>Services and durations</h2>
-              <span className="form-hint">Click a service to select it</span>
+              <h2>1. Services &amp; Prices</h2>
+              <span className="form-hint">Tap to select</span>
             </div>
             <div className="service-list">
               {shop.services.length === 0 ? (
-                <div className="empty-state">No services are listed right now.</div>
+                <p className="form-hint">No services are listed right now.</p>
               ) : (
                 shop.services.map((s) => (
-                  <div
+                  <button
+                    type="button"
                     key={s.id}
                     className={`service-row ${s.id === selectedServiceId ? "selected" : ""}`}
-                    role="button"
-                    tabIndex={0}
                     onClick={() => setSelectedServiceId(s.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        setSelectedServiceId(s.id);
-                      }
-                    }}
                   >
                     <div>
                       <div className="service-name">{s.name}</div>
-                      <div className="service-desc">{s.description}</div>
+                      {s.description && <div className="service-desc">{s.description}</div>}
                     </div>
                     <div className="service-right">
                       <div className="service-price">{formatInr(s.price_inr)}</div>
                       <div className="service-dur">{s.duration_minutes} min</div>
                     </div>
-                  </div>
+                  </button>
                 ))
               )}
             </div>
@@ -268,8 +284,8 @@ export default function ShopDetailPage() {
 
           <section className="panel">
             <div className="panel-header">
-              <h2>Barbers</h2>
-              <span className="form-hint">{shop.queue.active_barbers_count} on duty</span>
+              <h2>Barbers on duty</h2>
+              <span className="form-hint">{shop.queue.active_barbers_count} active</span>
             </div>
             <div className="barber-strip">
               {shop.barbers.map((b) => (
@@ -284,34 +300,34 @@ export default function ShopDetailPage() {
 
           <section className="panel">
             <div className="panel-header">
-              <h2>Current queue board</h2>
-              <span className="form-hint">Customer names hidden for privacy</span>
+              <h2>Live Queue</h2>
+              <span className="form-hint">Names hidden for privacy</span>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: "12px", marginBottom: "14px" }}>
-              <div style={{ border: "1px solid var(--border)", padding: "10px 12px", borderRadius: "3px" }}>
-                <span className="stat-item-label">In service</span>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: "10px", marginBottom: "14px" }}>
+              <div className="preview-metric">
+                <span className="stat-item-label">In chair</span>
                 <span className="stat-item-value">{shop.queue.in_service_count}</span>
               </div>
-              <div style={{ border: "1px solid var(--border)", padding: "10px 12px", borderRadius: "3px" }}>
+              <div className="preview-metric">
                 <span className="stat-item-label">Waiting</span>
                 <span className="stat-item-value">{shop.queue.waiting_count}</span>
               </div>
-              <div style={{ border: "1px solid var(--border)", padding: "10px 12px", borderRadius: "3px" }}>
-                <span className="stat-item-label">Available now</span>
+              <div className="preview-metric">
+                <span className="stat-item-label">Free barbers</span>
                 <span className="stat-item-value">{shop.queue.available_barbers_count}</span>
               </div>
             </div>
             <div className="preview-list" style={{ marginBottom: 0 }}>
               {(shop.queue.board || []).length === 0 ? (
-                <p className="form-hint" style={{ margin: "4px 0" }}>Queue is currently empty.</p>
+                <p className="form-hint" style={{ margin: "4px 0" }}>No one is waiting right now.</p>
               ) : (
                 shop.queue.board.map((row, idx) => (
                   <div className="preview-row" key={idx}>
                     <span>
-                      {row.status === "In Service" ? "Chair occupied" : `Queue #${row.position}`}
+                      {row.status === "In Service" ? "In chair" : `Position #${row.position}`}
                       {" \u00b7 "}
                       <span style={{ color: "var(--ink-muted)" }}>
-                        {row.entry_type === "appointment" ? "Appointment" : "Walk-in"}, {row.duration_minutes} min
+                        {row.entry_type === "appointment" ? "Appointment" : "Walk-in"} ({row.duration_minutes} min)
                       </span>
                     </span>
                     <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
@@ -335,7 +351,7 @@ export default function ShopDetailPage() {
                 {shop.hours.map((h) => (
                   <tr key={h.day_of_week}>
                     <td>{h.day_name}</td>
-                    <td>{h.is_closed ? "Closed" : `${h.open_time} to ${h.close_time}`}</td>
+                    <td>{h.is_closed ? "Closed" : `${h.open_time} – ${h.close_time}`}</td>
                   </tr>
                 ))}
               </tbody>
@@ -343,7 +359,7 @@ export default function ShopDetailPage() {
           </section>
         </div>
 
-        <aside className="panel" style={{ position: "sticky", top: "82px" }}>
+        <aside className="panel detail-booking-col">
           <div className="tabs" role="tablist">
             <button
               type="button"
@@ -355,7 +371,7 @@ export default function ShopDetailPage() {
                 setFormError("");
               }}
             >
-              <Icon name="calendar" className="icon-sm" /> Book appointment
+              <Icon name="calendar" className="icon-sm" /> Book Slot
             </button>
             <button
               type="button"
@@ -367,64 +383,37 @@ export default function ShopDetailPage() {
                 setFormError("");
               }}
             >
-              <Icon name="users" className="icon-sm" /> Join walk-in queue
+              <Icon name="users" className="icon-sm" /> Join Queue
             </button>
           </div>
 
           {formError && (
-            <div className="alert alert-error" style={{ marginBottom: "14px" }}>
-              <Icon name="alertCircle" className="icon-sm" />
-              <span>{formError}</span>
-            </div>
+            <Alert variant="error" style={{ marginBottom: "14px" }}>
+              {formError}
+            </Alert>
           )}
 
-          {selectedService && (
-            <div
-              style={{
-                background: "var(--surface-subtle)",
-                border: "1px solid var(--border)",
-                borderRadius: "3px",
-                padding: "10px 12px",
-                marginBottom: "14px",
-                fontSize: "0.86rem",
-                display: "flex",
-                justifyContent: "space-between",
-                gap: "10px",
-              }}
+          {shop.services.length > 0 && (
+            <Select
+              id="booking-service-select"
+              label="Selected service"
+              value={selectedServiceId || ""}
+              onChange={(e) => setSelectedServiceId(Number(e.target.value))}
             >
-              <span>
-                <strong>{selectedService.name}</strong> ({selectedService.duration_minutes} min)
-              </span>
-              <span className="mono" style={{ fontWeight: 600 }}>
-                {formatInr(selectedService.price_inr)}
-              </span>
-            </div>
+              {shop.services.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} — {formatInr(s.price_inr)} ({s.duration_minutes} min)
+                </option>
+              ))}
+            </Select>
           )}
 
           {mode === "appointment" ? (
             <form onSubmit={handleAppointmentSubmit} noValidate>
-              <div className="form-group">
-                <label className="form-label" htmlFor="appt-barber">Preferred barber</label>
-                <select
-                  id="appt-barber"
-                  className="select"
-                  value={selectedBarberId}
-                  onChange={(e) => setSelectedBarberId(e.target.value)}
-                >
-                  <option value="">Any available barber</option>
-                  {shop.barbers.map((b) => (
-                    <option key={b.id} value={String(b.id)}>
-                      {b.name} ({b.status.replace("_", " ")})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label className="form-label" htmlFor="appt-date">Date</label>
-                <select
+              <div className="form-row-2">
+                <Select
                   id="appt-date"
-                  className="select"
+                  label="Date"
                   value={selectedDate}
                   onChange={(e) => setSelectedDate(e.target.value)}
                 >
@@ -434,21 +423,35 @@ export default function ShopDetailPage() {
                       {formatDateLabel(d)}
                     </option>
                   ))}
-                </select>
+                </Select>
+
+                <Select
+                  id="appt-barber"
+                  label="Barber"
+                  value={selectedBarberId}
+                  onChange={(e) => setSelectedBarberId(e.target.value)}
+                >
+                  <option value="">Any available</option>
+                  {shop.barbers.map((b) => (
+                    <option key={b.id} value={String(b.id)}>
+                      {b.name}
+                    </option>
+                  ))}
+                </Select>
               </div>
 
               <div className="form-group">
-                <label className="form-label">Available time slots (IST)</label>
+                <label className="form-label">Pick a time (IST)</label>
                 {slotsLoading ? (
-                  <span className="form-hint">Checking open slots...</span>
+                  <span className="form-hint">Checking open times...</span>
                 ) : slotsError ? (
-                  <div className="alert alert-error" style={{ padding: "9px 11px", fontSize: "0.82rem" }}>
+                  <Alert variant="error" style={{ padding: "8px 10px", fontSize: "0.84rem" }}>
                     {slotsError}
-                  </div>
+                  </Alert>
                 ) : !slotsData || (slotsData.slots || []).every((s) => !s.available) ? (
-                  <div className="alert alert-warning" style={{ padding: "9px 11px", fontSize: "0.82rem" }}>
-                    {slotsData?.reason || "No available slots for this selection."}
-                  </div>
+                  <Alert variant="warning" style={{ padding: "8px 10px", fontSize: "0.84rem" }}>
+                    {slotsData?.reason || "No open slots for this day."}
+                  </Alert>
                 ) : (
                   <div className="slot-grid">
                     {slotsData.slots.map((s) => (
@@ -457,7 +460,7 @@ export default function ShopDetailPage() {
                         type="button"
                         className={`slot-btn ${selectedTime === s.time ? "selected" : ""}`}
                         disabled={!s.available}
-                        title={s.available ? `${s.spots_left} chair spot available` : "Booked"}
+                        title={s.available ? `${s.spots_left} spot available` : "Booked"}
                         onClick={() => setSelectedTime(s.time)}
                       >
                         {s.time}
@@ -468,91 +471,121 @@ export default function ShopDetailPage() {
               </div>
 
               <div className="form-row-2">
-                <div className="form-group">
-                  <label className="form-label" htmlFor="appt-name">Full name</label>
-                  <input type="text" id="appt-name" className="input" required placeholder="e.g. Aarav Patel" value={name} onChange={(e) => setName(e.target.value)} />
-                </div>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="appt-phone">Phone number</label>
-                  <input type="tel" id="appt-phone" className="input" required placeholder="+91 98250 12345" value={phone} onChange={(e) => setPhone(e.target.value)} />
-                </div>
+                <Input
+                  id="appt-name"
+                  label="Your name"
+                  type="text"
+                  autoComplete="name"
+                  required
+                  placeholder="e.g. Aarav Patel"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+                <Input
+                  id="appt-phone"
+                  label="Phone number"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  required
+                  placeholder="+91 98250 12345"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                />
               </div>
 
-              <div className="form-group">
-                <label className="form-label" htmlFor="appt-email">Email (optional, for reminders)</label>
-                <input type="email" id="appt-email" className="input" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-              </div>
+              <Input
+                id="appt-email"
+                label="Email (optional)"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
 
-              <div className="form-group">
-                <label className="form-label" htmlFor="appt-notes">Notes (optional)</label>
-                <input type="text" id="appt-notes" className="input" maxLength={300} placeholder="Short trim preference, etc." value={notes} onChange={(e) => setNotes(e.target.value)} />
-              </div>
+              <Input
+                id="appt-notes"
+                label="Notes for the barber (optional)"
+                type="text"
+                maxLength={300}
+                placeholder="e.g. Short fade on sides"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
 
               <p className="form-hint" style={{ margin: "0 0 14px" }}>
-                No deposit required. All appointment requests remain <strong>Pending Approval</strong> until accepted by the shop admin. Grace period: {shop.grace_period_minutes} minutes.
+                No advance payment required. The shop confirms your request, and holds your slot for {shop.grace_period_minutes} minutes.
               </p>
 
-              <button type="submit" className="btn btn-primary btn-full btn-lg" disabled={submitting}>
-                {submitting ? "Submitting request..." : "Request appointment"}
-              </button>
+              <Button type="submit" variant="primary" size="lg" full disabled={submitting}>
+                {submitting ? "Sending request..." : `Confirm Booking${selectedService ? ` (${formatInr(selectedService.price_inr)})` : ""}`}
+              </Button>
             </form>
           ) : !walkinAvailable ? (
             <>
-              <div className="alert alert-warning" style={{ marginBottom: "14px" }}>
-                <Icon name="alertCircle" className="icon-sm" />
-                <span>
-                  {!shop.is_open
-                    ? "This shop is currently closed. Book an appointment for an upcoming open day instead."
-                    : shop.queue_paused
-                      ? shop.pause_reason || "The walk-in queue is temporarily paused."
-                      : "Walk-in queue is currently disabled for this shop."}
-                </span>
-              </div>
-              <button type="button" className="btn btn-secondary btn-full" onClick={() => setMode("appointment")}>
-                Book an appointment instead
-              </button>
+              <Alert variant="warning" style={{ marginBottom: "14px" }}>
+                {!shop.is_open
+                  ? "This shop is closed right now. Book a time slot for an upcoming open day instead."
+                  : shop.queue_paused
+                    ? shop.pause_reason || "Walk-in queue is paused right now."
+                    : "Walk-in queue is disabled for this shop."}
+              </Alert>
+              <Button variant="secondary" full onClick={() => setMode("appointment")}>
+                Book a Time Slot Instead
+              </Button>
             </>
           ) : (
             <form onSubmit={handleQueueSubmit} noValidate>
               <p className="form-hint" style={{ margin: "0 0 14px" }}>
-                Estimated wait if approved now:{" "}
+                Estimated wait if accepted now:{" "}
                 <strong>{formatWaitEstimate(shop.queue.estimated_wait_minutes, shop.queue.estimate_note)}</strong>.
-                All walk-in requests require shop admin approval before entering the live queue.
               </p>
 
-              <div className="form-group">
-                <label className="form-label" htmlFor="queue-barber">Preferred barber</label>
-                <select
-                  id="queue-barber"
-                  className="select"
-                  value={selectedBarberId}
-                  onChange={(e) => setSelectedBarberId(e.target.value)}
-                >
-                  <option value="">Any available barber</option>
-                  {shop.barbers
-                    .filter((b) => b.status !== "off_duty")
-                    .map((b) => (
-                      <option key={b.id} value={String(b.id)}>
-                        {b.name} ({b.status})
-                      </option>
-                    ))}
-                </select>
-              </div>
+              <Select
+                id="queue-barber"
+                label="Preferred barber"
+                value={selectedBarberId}
+                onChange={(e) => setSelectedBarberId(e.target.value)}
+              >
+                <option value="">Any available barber</option>
+                {shop.barbers
+                  .filter((b) => b.status !== "off_duty")
+                  .map((b) => (
+                    <option key={b.id} value={String(b.id)}>
+                      {b.name} ({b.status})
+                    </option>
+                  ))}
+              </Select>
 
-              <div className="form-group">
-                <label className="form-label" htmlFor="queue-name">Your name</label>
-                <input type="text" id="queue-name" className="input" required placeholder="e.g. Aarav Patel" value={name} onChange={(e) => setName(e.target.value)} />
-              </div>
+              <Input
+                id="queue-name"
+                label="Your name"
+                type="text"
+                autoComplete="name"
+                required
+                placeholder="e.g. Aarav Patel"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
 
-              <div className="form-group">
-                <label className="form-label" htmlFor="queue-phone">Phone number</label>
-                <input type="tel" id="queue-phone" className="input" required placeholder="+91 98250 12345" value={phone} onChange={(e) => setPhone(e.target.value)} />
-                <span className="form-hint">Masked on all public screens and used only to prevent duplicate active tickets.</span>
-              </div>
+              <Input
+                id="queue-phone"
+                label="Phone number"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                required
+                placeholder="+91 98250 12345"
+                hint="Hidden on public screens; used only to avoid duplicate tickets."
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+              />
 
-              <button type="submit" className="btn btn-primary btn-full btn-lg" disabled={submitting}>
-                {submitting ? "Submitting request..." : "Request queue ticket"}
-              </button>
+              <Button type="submit" variant="primary" size="lg" full disabled={submitting}>
+                {submitting ? "Joining queue..." : "Join Queue"}
+              </Button>
             </form>
           )}
         </aside>
