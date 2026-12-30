@@ -154,6 +154,13 @@ def get_active_queue(db: Session, branch_id: int) -> list[QueueEntry]:
     )
 
 
+def lock_branch_for_update(db: Session, branch_id: int) -> None:
+    """Acquire a row-level lock on the branch in PostgreSQL to serialize concurrent bookings."""
+    bind = db.get_bind()
+    if bind and bind.dialect.name != "sqlite":
+        db.scalar(select(Branch.id).where(Branch.id == branch_id).with_for_update())
+
+
 def next_position_order(db: Session, branch_id: int) -> int:
     current_max = db.scalar(
         select(func.max(QueueEntry.position_order)).where(

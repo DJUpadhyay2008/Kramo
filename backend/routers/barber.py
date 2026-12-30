@@ -27,6 +27,7 @@ from backend.queue_engine import (
     calculate_queue_snapshot,
     generate_ticket_code,
     has_duplicate_active_entry,
+    lock_branch_for_update,
     log_history,
     log_notification,
     mask_phone,
@@ -376,11 +377,22 @@ def add_walk_in(
     db: Session = Depends(get_db),
 ):
     branch = _get_owned_branch(db, slug, user)
+    lock_branch_for_update(db, branch.id)
     service = db.scalar(
         select(Service).where(Service.id == payload.service_id, Service.branch_id == branch.id)
     )
     if not service:
         raise HTTPException(status_code=404, detail="Service not found.")
+    if payload.preferred_barber_id is not None:
+        barber = db.scalar(
+            select(Barber).where(
+                Barber.id == payload.preferred_barber_id,
+                Barber.branch_id == branch.id,
+                Barber.is_active.is_(True),
+            )
+        )
+        if not barber:
+            raise HTTPException(status_code=404, detail="Selected barber not found in this shop.")
 
     dup_code = has_duplicate_active_entry(db, branch.id, payload.customer_phone)
     if dup_code:
@@ -837,6 +849,11 @@ def update_appointment_status(
 
     prev = appt.status
     target = payload.status
+    if prev in {"Completed", "Cancelled", "Declined", "No-show"}:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Appointment is already in terminal status '{prev}'.",
+        )
     if prev == PENDING_STATUS and target in {"Arrived", "In Service", "Completed"}:
         raise HTTPException(
             status_code=409,

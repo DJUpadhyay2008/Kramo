@@ -29,6 +29,7 @@ from backend.queue_engine import (
     generate_ticket_code,
     has_duplicate_active_appointment,
     has_duplicate_active_entry,
+    lock_branch_for_update,
     log_history,
     log_notification,
     mask_phone,
@@ -422,6 +423,7 @@ def create_appointment(
     db: Session = Depends(get_db),
 ):
     branch = _get_branch_or_404(db, slug)
+    lock_branch_for_update(db, branch.id)
     service = db.scalar(
         select(Service).where(
             Service.id == payload.service_id,
@@ -530,6 +532,7 @@ def join_walkin_queue(
     db: Session = Depends(get_db),
 ):
     branch = _get_branch_or_404(db, slug)
+    lock_branch_for_update(db, branch.id)
     if not branch.is_open:
         raise HTTPException(status_code=409, detail="This shop is currently closed.")
     if not branch.allow_walkins:
@@ -804,6 +807,7 @@ def reschedule_ticket(
         )
 
     branch = db.get(Branch, appointment.branch_id)
+    lock_branch_for_update(db, branch.id)
     service = db.get(Service, appointment.service_id)
     preferred_barber_id = (
         payload.preferred_barber_id

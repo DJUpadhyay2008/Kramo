@@ -19,6 +19,8 @@ if settings.IS_VERCEL and not settings.is_sqlite:
     engine_kwargs["poolclass"] = NullPool
 else:
     engine_kwargs["pool_pre_ping"] = True
+    if not settings.is_sqlite:
+        engine_kwargs["pool_recycle"] = 300
 
 engine = create_engine(settings.DATABASE_URL, **engine_kwargs)
 
