@@ -89,7 +89,7 @@ export function subscribeEvents(channel, onEvent, onStateChange) {
       if (!closed && !document.hidden) {
         onEvent({ type: "poll_refresh", channel });
       }
-    }, 10000);
+    }, 15000);
   };
 
   const stopPolling = () => {
@@ -99,12 +99,20 @@ export function subscribeEvents(channel, onEvent, onStateChange) {
     }
   };
 
+  const onVisibilityChange = () => {
+    if (!closed && !document.hidden) {
+      onEvent({ type: "visibility_refresh", channel });
+    }
+  };
+  document.addEventListener("visibilitychange", onVisibilityChange);
+
   if (typeof EventSource === "undefined") {
     if (onStateChange) onStateChange(false);
     startPolling();
     return () => {
       closed = true;
       stopPolling();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }
 
@@ -133,6 +141,7 @@ export function subscribeEvents(channel, onEvent, onStateChange) {
   return () => {
     closed = true;
     stopPolling();
+    document.removeEventListener("visibilitychange", onVisibilityChange);
     source.close();
   };
 }
