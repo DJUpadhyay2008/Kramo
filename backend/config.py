@@ -13,11 +13,26 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
 
+def _normalize_database_url(raw_url: str) -> str:
+    url = raw_url.strip()
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg2://" + url[len("postgres://") :]
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg2://" + url[len("postgresql://") :]
+    return url
+
+
 class Settings:
     APP_NAME: str = "Kramo Barber Edition"
     APP_ENV: str = os.getenv("APP_ENV", "development").strip().lower()
-    DATABASE_URL: str = os.getenv(
-        "DATABASE_URL", f"sqlite:///{(BASE_DIR / 'kramo_demo.db').as_posix()}"
+    IS_VERCEL: bool = os.getenv("VERCEL", "").strip() in {"1", "true", "yes"}
+    DATABASE_URL: str = _normalize_database_url(
+        os.getenv("DATABASE_URL", "")
+        or (
+            "sqlite:////tmp/kramo_demo.db"
+            if os.getenv("VERCEL", "").strip() in {"1", "true", "yes"}
+            else f"sqlite:///{(BASE_DIR / 'kramo_demo.db').as_posix()}"
+        )
     )
     SECRET_KEY: str = os.getenv("SECRET_KEY", "").strip()
     ACCESS_TOKEN_EXPIRE_MINUTES: int = int(

@@ -74,18 +74,44 @@ export async function apiRequest(path, options = {}) {
 }
 
 export function subscribeEvents(channel, onEvent, onStateChange) {
+  let closed = false;
+  let pollTimer = null;
+
+  const startPolling = () => {
+    if (closed || pollTimer !== null) return;
+    pollTimer = window.setInterval(() => {
+      if (!closed && !document.hidden) {
+        onEvent({ type: "poll_refresh", channel });
+      }
+    }, 10000);
+  };
+
+  const stopPolling = () => {
+    if (pollTimer !== null) {
+      window.clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  };
+
   if (typeof EventSource === "undefined") {
     if (onStateChange) onStateChange(false);
-    return () => {};
+    startPolling();
+    return () => {
+      closed = true;
+      stopPolling();
+    };
   }
+
   const source = new EventSource(`/api/events/${encodeURIComponent(channel)}`);
   source.onopen = () => {
+    stopPolling();
     if (onStateChange) onStateChange(true);
   };
   source.onmessage = (evt) => {
     try {
       const parsed = JSON.parse(evt.data);
       if (parsed.type === "connected") {
+        stopPolling();
         if (onStateChange) onStateChange(true);
         return;
       }
@@ -96,8 +122,12 @@ export function subscribeEvents(channel, onEvent, onStateChange) {
   };
   source.onerror = () => {
     if (onStateChange) onStateChange(false);
+    // Automatic lightweight polling fallback for serverless hosts (e.g. Vercel)
+    startPolling();
   };
   return () => {
+    closed = true;
+    stopPolling();
     source.close();
   };
 }
