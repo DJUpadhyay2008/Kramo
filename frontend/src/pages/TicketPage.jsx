@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { apiRequest, subscribeEvents } from "../api.js";
 import { Icon } from "../components/Icon.jsx";
@@ -113,11 +113,30 @@ export default function TicketPage() {
   const [reschedTime, setReschedTime] = useState("");
   const [reschedSlots, setReschedSlots] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [notifyEnabled, setNotifyEnabled] = useState(
+    () => typeof Notification !== "undefined" && Notification.permission === "granted"
+  );
+  const prevStatusRef = useRef(null);
 
   const loadTicket = useCallback(async () => {
     if (!codeParam) return;
     const t = await apiRequest(`/api/tickets/${encodeURIComponent(codeParam)}`);
     saveTicketRef(t);
+    if (
+      prevStatusRef.current &&
+      prevStatusRef.current !== t.status &&
+      typeof Notification !== "undefined" &&
+      Notification.permission === "granted"
+    ) {
+      try {
+        new Notification(`Kramo Ticket ${t.ticket_code}`, {
+          body: `Status updated: ${t.status}`,
+        });
+      } catch {
+        // ignore notification errors on unsupported mobile browsers
+      }
+    }
+    prevStatusRef.current = t.status;
     setTicket(t);
     setError("");
   }, [codeParam]);
@@ -439,6 +458,24 @@ export default function TicketPage() {
                   Cancel Ticket
                 </Button>
               )}
+              {typeof Notification !== "undefined" &&
+                !notifyEnabled &&
+                ["Pending Approval", "Confirmed", "Waiting", "Arrived"].includes(ticket.status) && (
+                  <Button
+                    variant="secondary"
+                    onClick={async () => {
+                      const perm = await Notification.requestPermission();
+                      setNotifyEnabled(perm === "granted");
+                      showToast(
+                        perm === "granted"
+                          ? "Browser alerts enabled for this ticket."
+                          : "Browser alerts were not granted."
+                      );
+                    }}
+                  >
+                    Enable Browser Alerts
+                  </Button>
+                )}
               <Link to={`/shops/${ticket.branch.slug}`} className="btn btn-secondary">
                 View Shop
               </Link>

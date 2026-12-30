@@ -6,11 +6,11 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.auth import create_access_token, get_current_user, verify_password
+from backend.auth import create_access_token, get_current_user, hash_password, verify_password
 from backend.config import get_settings
 from backend.database import get_db
 from backend.models import Branch, User
-from backend.schemas import LoginRequest, LoginResponse, UserSummary
+from backend.schemas import ChangePasswordRequest, LoginRequest, LoginResponse, UserSummary
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -79,3 +79,24 @@ def get_me(user: User = Depends(get_current_user), db: Session = Depends(get_db)
         "user": UserSummary.model_validate(user).model_dump(),
         "branches": branches,
     }
+
+
+@router.post("/change-password")
+def change_password(
+    payload: ChangePasswordRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if not verify_password(payload.current_password, user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect.",
+        )
+    if payload.new_password == payload.current_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="New password must be different from the current password.",
+        )
+    user.password_hash = hash_password(payload.new_password)
+    db.commit()
+    return {"ok": True}

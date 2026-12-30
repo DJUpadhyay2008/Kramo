@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { apiRequest, subscribeEvents } from "../api.js";
 import { Icon } from "../components/Icon.jsx";
 import { StatusBadge } from "../components/StatusBadge.jsx";
@@ -13,6 +13,7 @@ import { formatDateLabel, formatInr, formatWaitEstimate, saveTicketRef } from ".
 
 export default function ShopDetailPage() {
   const { slug } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const showToast = useToast();
 
@@ -21,7 +22,7 @@ export default function ShopDetailPage() {
   const [loadError, setLoadError] = useState("");
   const [live, setLive] = useState(false);
 
-  const [mode, setMode] = useState("appointment"); // appointment | queue
+  const [mode, setMode] = useState(() => (searchParams.get("mode") === "queue" ? "queue" : "appointment")); // appointment | queue
   const [selectedServiceId, setSelectedServiceId] = useState(null);
   const [selectedBarberId, setSelectedBarberId] = useState("");
   const [selectedDate, setSelectedDate] = useState("");

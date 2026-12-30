@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import QRCode from "qrcode";
 import { apiRequest, setToken, subscribeEvents } from "../api.js";
 import { AppointmentCard } from "../components/AppointmentCard.jsx";
 import { Icon } from "../components/Icon.jsx";
@@ -264,6 +265,25 @@ export default function BarberDashboardPage() {
             <span className="dash-action-divider" aria-hidden="true" />
 
             <div className="dash-action-group">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={async () => {
+                  const qrUrl = `${window.location.origin}/shops/${b.slug}?mode=queue`;
+                  try {
+                    const dataUrl = await QRCode.toDataURL(qrUrl, {
+                      width: 260,
+                      margin: 2,
+                      color: { dark: "#1C1917", light: "#FFFFFF" },
+                    });
+                    setModal({ type: "qr", qrUrl, dataUrl });
+                  } catch {
+                    showToast("Could not generate QR code.", true);
+                  }
+                }}
+              >
+                Shop QR
+              </Button>
               <Link to={`/shops/${b.slug}`} className="btn btn-ghost btn-sm">
                 Customer View
               </Link>
@@ -839,6 +859,18 @@ export default function BarberDashboardPage() {
                 </div>
                 <Button type="submit" variant="primary">Save Rules</Button>
               </form>
+              <div style={{ marginTop: "20px", paddingTop: "16px", borderTop: "1px solid var(--border)" }}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setFormState({ currentPassword: "", newPassword: "" });
+                    setModal({ type: "change-password" });
+                  }}
+                >
+                  Change Account Password
+                </Button>
+              </div>
             </section>
 
             <section className="panel" style={{ marginBottom: 0 }}>
@@ -901,31 +933,61 @@ export default function BarberDashboardPage() {
         )}
 
         {activeTab === "history" && (
-          <div className="panel">
-            <div className="panel-header">
-              <h2>Activity log</h2>
-              <span className="form-hint">Recent bookings, check-ins, and cancellations</span>
+          <>
+            {dash.analytics && (
+              <div className="dash-stat-strip" aria-label="Today's summary">
+                <div className="dash-stat-cell">
+                  <div className="dash-metric-label">Served today</div>
+                  <div className="dash-metric-num">{dash.analytics.served_today}</div>
+                </div>
+                <div className="dash-stat-cell">
+                  <div className="dash-metric-label">Avg wait</div>
+                  <div className="dash-metric-num">
+                    {dash.analytics.avg_wait_minutes !== null ? `${dash.analytics.avg_wait_minutes} min` : "—"}
+                  </div>
+                </div>
+                <div className="dash-stat-cell">
+                  <div className="dash-metric-label">Avg service</div>
+                  <div className="dash-metric-num">
+                    {dash.analytics.avg_service_minutes !== null ? `${dash.analytics.avg_service_minutes} min` : "—"}
+                  </div>
+                </div>
+                <div className="dash-stat-cell">
+                  <div className="dash-metric-label">Cancelled</div>
+                  <div className="dash-metric-num">{dash.analytics.cancelled_today}</div>
+                </div>
+                <div className="dash-stat-cell">
+                  <div className="dash-metric-label">No-shows</div>
+                  <div className="dash-metric-num">{dash.analytics.no_shows_today}</div>
+                </div>
+              </div>
+            )}
+            <div className="panel">
+              <div className="panel-header">
+                <h2>Activity log</h2>
+                <span className="form-hint">Recent bookings, check-ins, and cancellations</span>
+              </div>
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr><th>Time</th><th>Ticket</th><th>Event</th><th>Change</th><th>By</th><th>Details</th></tr>
+                  </thead>
+                  <tbody>
+                    {dash.history.map((h, i) => (
+                      <tr key={i}>
+                        <td className="mono" style={{ fontSize: "0.78rem", whiteSpace: "nowrap" }}>{formatTimestamp(h.created_at)}</td>
+                        <td className="mono" style={{ fontWeight: 600 }}>{h.ticket_code}</td>
+                        <td>{h.event_type}</td>
+                        <td style={{ fontSize: "0.8rem" }}>{h.previous_status ? `${h.previous_status} -> ` : ""}{h.new_status}</td>
+                        <td style={{ fontSize: "0.8rem" }}>{h.actor_name}</td>
+                        <td style={{ fontSize: "0.8rem", color: "var(--ink-secondary)" }}>{h.details}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr><th>Time</th><th>Ticket</th><th>Event</th><th>Change</th><th>By</th><th>Details</th></tr>
-                </thead>
-                <tbody>
-                  {dash.history.map((h, i) => (
-                    <tr key={i}>
-                      <td className="mono" style={{ fontSize: "0.78rem", whiteSpace: "nowrap" }}>{formatTimestamp(h.created_at)}</td>
-                      <td className="mono" style={{ fontWeight: 600 }}>{h.ticket_code}</td>
-                      <td>{h.event_type}</td>
-                      <td style={{ fontSize: "0.8rem" }}>{h.previous_status ? `${h.previous_status} -> ` : ""}{h.new_status}</td>
-                      <td style={{ fontSize: "0.8rem" }}>{h.actor_name}</td>
-                      <td style={{ fontSize: "0.8rem", color: "var(--ink-secondary)" }}>{h.details}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          </>
         )}
       </div>
 
@@ -1238,6 +1300,96 @@ export default function BarberDashboardPage() {
             await handleUpdateApptStatus(apptId, "No-show", "Marked absent after grace period; slot released.");
           }}
         />
+      )}
+
+      {modal?.type === "qr" && (
+        <Dialog title={`${b.name} — Queue QR Code`} onClose={() => setModal(null)}>
+          <p style={{ marginTop: 0, fontSize: "0.9rem", color: "var(--ink-secondary)" }}>
+            Print or display this QR code at your shop counter. Customers can scan it to open your shop and join the queue directly.
+          </p>
+          <div style={{ textAlign: "center", padding: "12px 0" }}>
+            <img
+              src={modal.dataUrl}
+              alt={`QR code for ${b.name}`}
+              style={{ width: "220px", height: "220px", border: "1px solid var(--border)", borderRadius: "var(--radius-md)" }}
+            />
+          </div>
+          <p className="mono" style={{ fontSize: "0.78rem", color: "var(--ink-muted)", wordBreak: "break-all", textAlign: "center" }}>
+            {modal.qrUrl}
+          </p>
+          <div style={{ display: "flex", gap: "10px", justifyContent: "center", marginTop: "16px", flexWrap: "wrap" }}>
+            <Button
+              variant="secondary"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(modal.qrUrl);
+                  showToast("Shop link copied.");
+                } catch {
+                  showToast("Could not copy link.", true);
+                }
+              }}
+            >
+              Copy Link
+            </Button>
+            <a
+              href={modal.dataUrl}
+              download={`${b.slug}-kramo-qr.png`}
+              className="btn btn-primary"
+            >
+              Download PNG
+            </a>
+          </div>
+        </Dialog>
+      )}
+
+      {modal?.type === "change-password" && (
+        <Dialog title="Change Account Password" onClose={() => setModal(null)}>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setBusy(true);
+              try {
+                await apiRequest("/api/auth/change-password", {
+                  method: "POST",
+                  body: {
+                    current_password: formState.currentPassword,
+                    new_password: formState.newPassword,
+                  },
+                });
+                setModal(null);
+                showToast("Password updated.");
+              } catch (err) {
+                showToast(err.message, true);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            <Input
+              id="cp-current"
+              label="Current password"
+              type="password"
+              required
+              value={formState.currentPassword || ""}
+              onChange={(e) => setFormState((s) => ({ ...s, currentPassword: e.target.value }))}
+            />
+            <Input
+              id="cp-new"
+              label="New password (min 8 characters)"
+              type="password"
+              minLength={8}
+              required
+              value={formState.newPassword || ""}
+              onChange={(e) => setFormState((s) => ({ ...s, newPassword: e.target.value }))}
+            />
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
+              <Button variant="secondary" onClick={() => setModal(null)}>Cancel</Button>
+              <Button type="submit" variant="primary" disabled={busy}>
+                {busy ? "Saving..." : "Update Password"}
+              </Button>
+            </div>
+          </form>
+        </Dialog>
       )}
 
       {modal?.type === "confirm-close-shop" && (

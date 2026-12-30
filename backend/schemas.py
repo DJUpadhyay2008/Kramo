@@ -71,6 +71,11 @@ class LoginResponse(BaseModel):
     branch_slugs: list[str]
 
 
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=4, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
 # --- Public Booking & Queue ---
 
 class AppointmentCreateRequest(BaseModel):

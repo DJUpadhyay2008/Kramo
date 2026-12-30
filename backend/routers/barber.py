@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import timezone
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -23,6 +25,7 @@ from backend.models import (
 )
 from backend.queue_engine import (
     ACTIVE_QUEUE_STATUSES,
+    IST,
     PENDING_STATUS,
     calculate_queue_snapshot,
     generate_ticket_code,
@@ -195,6 +198,60 @@ def get_dashboard(
         1 for a in appointments if a.scheduled_date == today and a.status in {"Confirmed", "Arrived"}
     )
 
+    # Real-DB daily analytics (IST today)
+    all_today_queue = list(
+        db.scalars(
+            select(QueueEntry).where(QueueEntry.branch_id == branch.id)
+        ).all()
+    )
+
+    def _is_today_ist(dt) -> bool:
+        if not dt:
+            return False
+        aware = dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+        return aware.astimezone(IST).date().isoformat() == today
+
+    served_q_today = [
+        q for q in all_today_queue
+        if q.status == "Completed" and _is_today_ist(q.completed_at or q.joined_at)
+    ]
+    served_appts_today = [
+        a for a in appointments
+        if a.scheduled_date == today and a.status == "Completed"
+    ]
+    # Avoid double-counting appointments that also have a QueueEntry
+    served_appt_ids = {q.appointment_id for q in served_q_today if q.appointment_id}
+    served_today = len(served_q_today) + sum(1 for a in served_appts_today if a.id not in served_appt_ids)
+
+    cancelled_today = (
+        sum(1 for a in appointments if a.scheduled_date == today and a.status == "Cancelled")
+        + sum(1 for q in all_today_queue if q.status == "Cancelled" and q.appointment_id is None and _is_today_ist(q.joined_at))
+    )
+    no_shows_today = (
+        sum(1 for a in appointments if a.scheduled_date == today and a.status == "No-show")
+        + sum(1 for q in all_today_queue if q.status == "No-show" and q.appointment_id is None and _is_today_ist(q.joined_at))
+    )
+
+    service_durations = []
+    for q in served_q_today:
+        if q.started_at and q.completed_at:
+            s_dt = q.started_at if q.started_at.tzinfo else q.started_at.replace(tzinfo=timezone.utc)
+            c_dt = q.completed_at if q.completed_at.tzinfo else q.completed_at.replace(tzinfo=timezone.utc)
+            mins = (c_dt - s_dt).total_seconds() / 60.0
+            if 0 <= mins <= 240:
+                service_durations.append(mins)
+    avg_service_minutes = round(sum(service_durations) / len(service_durations)) if service_durations else None
+
+    wait_durations = []
+    for q in all_today_queue:
+        if q.started_at and q.joined_at and _is_today_ist(q.started_at):
+            j_dt = q.joined_at if q.joined_at.tzinfo else q.joined_at.replace(tzinfo=timezone.utc)
+            s_dt = q.started_at if q.started_at.tzinfo else q.started_at.replace(tzinfo=timezone.utc)
+            mins = (s_dt - j_dt).total_seconds() / 60.0
+            if 0 <= mins <= 360:
+                wait_durations.append(mins)
+    avg_wait_minutes = round(sum(wait_durations) / len(wait_durations)) if wait_durations else None
+
     pending_approvals = []
     for a in pending_appts:
         pending_approvals.append(
@@ -264,6 +321,13 @@ def get_dashboard(
             "active_barbers_count": snap["active_barbers_count"],
             "estimated_wait_minutes": snap["estimated_wait_minutes"],
             "estimate_note": snap["estimate_note"],
+        },
+        "analytics": {
+            "served_today": served_today,
+            "cancelled_today": cancelled_today,
+            "no_shows_today": no_shows_today,
+            "avg_service_minutes": avg_service_minutes,
+            "avg_wait_minutes": avg_wait_minutes,
         },
         "pending_approvals": pending_approvals,
         "can_approve": user.role == "owner",

@@ -19,9 +19,13 @@ export default function BarberLoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [isDemoMode, setIsDemoMode] = useState(false);
 
   useEffect(() => {
     document.title = "Shop Owner Sign In | Kramo";
+    apiRequest("/api/meta")
+      .then((m) => setIsDemoMode(Boolean(m?.is_demo_mode)))
+      .catch(() => {});
     apiRequest("/api/auth/me")
       .then((me) => {
         if (me?.user && (me.user.role === "owner" || me.user.role === "barber")) {
@@ -97,32 +101,34 @@ export default function BarberLoginPage() {
           </Button>
         </form>
 
-        <details className="demo-creds-box">
-          <summary>Demo accounts (for testing)</summary>
-          <p className="form-hint" style={{ margin: "8px 0 10px" }}>
-            Password: <code className="mono" style={{ color: "var(--ink)", fontWeight: 600 }}>demo-barber-123</code>
-          </p>
-          {DEMO_ACCOUNTS.map((acc) => (
-            <div className="demo-cred-row" key={acc.email}>
-              <div>
-                <div style={{ fontWeight: 600 }}>{acc.shop}</div>
-                <div className="mono" style={{ fontSize: "0.75rem", color: "var(--ink-muted)" }}>
-                  {acc.email}
+        {isDemoMode && (
+          <details className="demo-creds-box">
+            <summary>Demo accounts (for testing)</summary>
+            <p className="form-hint" style={{ margin: "8px 0 10px" }}>
+              Password: <code className="mono" style={{ color: "var(--ink)", fontWeight: 600 }}>demo-barber-123</code>
+            </p>
+            {DEMO_ACCOUNTS.map((acc) => (
+              <div className="demo-cred-row" key={acc.email}>
+                <div>
+                  <div style={{ fontWeight: 600 }}>{acc.shop}</div>
+                  <div className="mono" style={{ fontSize: "0.75rem", color: "var(--ink-muted)" }}>
+                    {acc.email}
+                  </div>
                 </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setEmail(acc.email);
+                    setPassword("demo-barber-123");
+                  }}
+                >
+                  Fill
+                </Button>
               </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  setEmail(acc.email);
-                  setPassword("demo-barber-123");
-                }}
-              >
-                Fill
-              </Button>
-            </div>
-          ))}
-        </details>
+            ))}
+          </details>
+        )}
       </div>
     </div>
   );
