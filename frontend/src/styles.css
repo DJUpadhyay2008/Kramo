@@ -292,6 +292,7 @@ textarea:focus-visible {
   font-weight: 600;
   line-height: 1.2;
   min-height: 40px;
+  max-width: 100%;
   padding: 9px var(--sp-4);
   border-radius: var(--radius-md);
   border: 1px solid transparent;
@@ -1091,6 +1092,8 @@ textarea:focus-visible {
   padding: var(--sp-5);
   margin-bottom: var(--sp-5);
   box-shadow: var(--shadow-xs);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .panel-header {
@@ -1837,9 +1840,16 @@ textarea:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: var(--sp-2);
   padding: var(--sp-2) 0;
   border-bottom: 1px solid var(--border);
+}
+
+.demo-cred-row > div {
+  min-width: 0;
+  flex: 1 1 180px;
+  overflow-wrap: anywhere;
 }
 
 .demo-cred-row:last-child {
@@ -2109,17 +2119,63 @@ textarea:focus-visible {
     align-items: center;
     justify-content: center;
     gap: 3px;
-    padding: 6px var(--sp-1);
+    padding: 6px 2px;
     min-height: 44px;
+    min-width: 0;
     border-radius: var(--radius-sm);
-    font-size: 0.74rem;
+    font-size: 0.68rem;
     font-weight: 600;
     color: var(--ink-muted);
+    white-space: nowrap;
     transition: color var(--transition), background-color var(--transition);
   }
 
   .bottom-nav-item.active {
     color: var(--accent);
     background: var(--accent-soft);
+  }
+}
+
+@media (max-width: 480px) {
+  .btn {
+    white-space: normal;
+    text-align: center;
+  }
+
+  .auth-wrap {
+    margin: var(--sp-5) auto var(--sp-8);
+    padding: 0 var(--sp-3);
+  }
+
+  .panel {
+    padding: var(--sp-4);
+  }
+
+  .ticket-top,
+  .ticket-body {
+    padding: var(--sp-4);
+  }
+
+  .shop-row-card {
+    padding: var(--sp-4);
+  }
+
+  .kv-list {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .kv-label {
+    font-size: 0.78rem;
+    margin-top: 6px;
+  }
+
+  .demo-cred-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .demo-cred-row .btn {
+    width: 100%;
   }
 }
