@@ -1,4 +1,4 @@
-"""Thread-safe SSE event bus tests."""
+"""Thread-safe SSE event bus tests: cross-thread delivery, overflow, unsubscribe, closed loop."""
 
 from __future__ import annotations
 
@@ -32,3 +32,31 @@ def test_event_bus_cross_thread_publish():
         bus.unsubscribe("global", global_q)
 
     asyncio.run(_run())
+
+
+def test_event_bus_overflow_and_unsubscribe_and_closed_loop():
+    async def _run():
+        bus = QueueEventBus()
+        q = bus.subscribe("branch:overflow-shop")
+
+        # Publish 40 messages into maxsize=32 queue; oldest dropped, latest retained
+        for i in range(40):
+            bus.publish("branch:overflow-shop", "tick", {"seq": i})
+
+        assert q.qsize() == 32
+        first = json.loads(q.get_nowait())
+        assert first["payload"]["seq"] == 8
+
+        # Unsubscribe removes listener cleanly
+        bus.unsubscribe("branch:overflow-shop", q)
+        assert "branch:overflow-shop" not in bus._channels
+        return bus, q
+
+    bus, _q = asyncio.run(_run())
+
+    # After asyncio.run() closes the loop, a stale subscription must not crash publish()
+    loop = asyncio.new_event_loop()
+    stale_q: asyncio.Queue[str] = asyncio.Queue(maxsize=32)
+    bus._channels["branch:closed-shop"].add((loop, stale_q))
+    loop.close()
+    bus.publish("branch:closed-shop", "tick", {"seq": 1})

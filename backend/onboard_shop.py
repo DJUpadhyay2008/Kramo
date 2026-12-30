@@ -1,19 +1,20 @@
 """CLI utility to onboard a real pilot barbershop or reset an owner's password.
 
+Prompts securely for the password using getpass (never passed as a CLI argument).
+
 Usage examples:
   python -m backend.onboard_shop --slug royal-cuts --name "Royal Cuts" \\
     --area "Alkapuri" --address "Shop 4, RC Dutt Road, Alkapuri" \\
     --phone "+91 98250 12345" --owner-name "Rajesh Patel" \\
-    --owner-email "rajesh@royalcuts.in" --owner-password "<strong-password>" \\
-    --barbers "Rajesh,Vikram"
+    --owner-email "rajesh@royalcuts.in" --barbers "Rajesh,Vikram"
 
-  python -m backend.onboard_shop --reset-password --owner-email "rajesh@royalcuts.in" \\
-    --owner-password "<new-strong-password>"
+  python -m backend.onboard_shop --reset-password --owner-email "rajesh@royalcuts.in"
 """
 
 from __future__ import annotations
 
 import argparse
+import getpass
 import re
 import sys
 
@@ -26,7 +27,17 @@ from backend.models import Barber, Branch, Business, BusinessHour, Service, User
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
 
-def main() -> int:
+def _prompt_password() -> str:
+    password = getpass.getpass("Owner password (min 8 chars): ")
+    if len(password) < 8:
+        raise ValueError("Password must be at least 8 characters.")
+    confirm = getpass.getpass("Confirm owner password: ")
+    if password != confirm:
+        raise ValueError("Passwords do not match.")
+    return password
+
+
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Kramo pilot shop onboarding & password reset CLI")
     parser.add_argument("--reset-password", action="store_true", help="Reset password for an existing owner email")
     parser.add_argument("--slug", help="URL slug for the shop (e.g. royal-cuts)")
@@ -38,13 +49,9 @@ def main() -> int:
     parser.add_argument("--state", default="Gujarat")
     parser.add_argument("--owner-name", help="Owner full name")
     parser.add_argument("--owner-email", required=True, help="Owner login email")
-    parser.add_argument("--owner-password", required=True, help="Owner password (min 8 chars)")
     parser.add_argument("--barbers", default="", help="Comma-separated barber names (defaults to owner name)")
 
-    args = parser.parse_args()
-    if len(args.owner_password) < 8:
-        print("Error: --owner-password must be at least 8 characters.", file=sys.stderr)
-        return 1
+    args = parser.parse_args(argv)
 
     init_db()
     db = SessionLocal()
@@ -55,7 +62,12 @@ def main() -> int:
             if not user:
                 print(f"Error: No user found with email {email}", file=sys.stderr)
                 return 1
-            user.password_hash = hash_password(args.owner_password)
+            try:
+                password = _prompt_password()
+            except ValueError as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+            user.password_hash = hash_password(password)
             db.commit()
             print(f"Password updated for {email}.")
             return 0
@@ -70,14 +82,20 @@ def main() -> int:
             print("Error: --slug must be lowercase alphanumeric with hyphens (e.g. royal-cuts).", file=sys.stderr)
             return 1
 
-        if db.scalar(select(Branch.id).where(Branch.slug == slug)):
+        if db.scalar(select(Branch.id).where(Branch.slug == slug)) or db.scalar(select(Business.id).where(Business.slug == slug)):
             print(f"Error: Shop slug '{slug}' already exists.", file=sys.stderr)
             return 1
         if db.scalar(select(User.id).where(User.email == email)):
             print(f"Error: User email '{email}' already exists.", file=sys.stderr)
             return 1
 
-        biz = Business(name=args.name.strip(), city=args.city, state=args.state, is_demo=False)
+        try:
+            password = _prompt_password()
+        except ValueError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+        biz = Business(name=args.name.strip(), slug=slug, city=args.city, state=args.state, is_demo=False)
         db.add(biz)
         db.flush()
 
@@ -86,7 +104,7 @@ def main() -> int:
             email=email,
             full_name=args.owner_name.strip(),
             role="owner",
-            password_hash=hash_password(args.owner_password),
+            password_hash=hash_password(password),
             is_active=True,
         )
         db.add(owner)

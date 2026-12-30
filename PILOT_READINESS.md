@@ -1,6 +1,5 @@
 # Kramo — Pilot & Production Readiness Guide
 
-**Branch:** `production-readiness`  
 **Frontend (Vercel):** `https://kramo-neon.vercel.app/`  
 **Backend API (Render):** `https://kramo-api.onrender.com`  
 **Database:** Supabase PostgreSQL (`supabase_schema.sql`)
@@ -39,7 +38,7 @@
 
 - **Render Free-Tier Cold Starts:** Render's free web service spins down after ~15 minutes of inactivity, causing a 30–60s first-request delay.
 - **Single-Instance SSE:** The in-process `QueueEventBus` works on a single Render instance. If scaling to multiple backend instances, replace it with Postgres `LISTEN/NOTIFY` or Supabase Realtime.
-- **Git History:** `.dev_secret` and `kramo_demo.db*` were untracked in `production-readiness`, though older commits on `main` still contain them. `kramo_demo.db` only contains public demo data (`demo-barber-123`).
+- **Git History:** `.dev_secret` and `kramo_demo.db*` were untracked from HEAD in `644b756`, but older commits (`da7c96c`, `fab80bc`) in Git history still contain them. To purge them safely later, use `git filter-repo --invert-paths --path .dev_secret --path kramo_demo.db --path kramo_demo.db-shm --path kramo_demo.db-wal` (coordinated force-push) and rotate any secrets that were ever used in production. (Production Render uses its own `SECRET_KEY`, and `kramo_demo.db` only contained demo seed data.)
 - **WhatsApp / SMS:** Intentionally out of scope for the free-tier pilot; notifications use in-app live updates and optional browser notifications.
 - **Customer Feedback:** Post-service rating/feedback is not implemented in the backend schema yet and remains deferred.
 
@@ -63,7 +62,7 @@
 
 ## 4. Onboarding a Real Pilot Barbershop
 
-Run locally with `DATABASE_URL` pointing to your Supabase pooler URL:
+Run locally with `DATABASE_URL` pointing to your Supabase pooler URL. The CLI prompts securely for the password using `getpass` (never pass passwords as CLI flags):
 
 ```bash
 python -m backend.onboard_shop \
@@ -74,7 +73,6 @@ python -m backend.onboard_shop \
   --phone "+91 98250 12345" \
   --owner-name "Rajesh Patel" \
   --owner-email "rajesh@royalcuts.in" \
-  --owner-password "ChooseAStrongPassword123" \
   --barbers "Rajesh,Vikram"
 ```
 
@@ -82,8 +80,7 @@ To reset an owner's password:
 ```bash
 python -m backend.onboard_shop \
   --reset-password \
-  --owner-email "rajesh@royalcuts.in" \
-  --owner-password "NewStrongPassword123"
+  --owner-email "rajesh@royalcuts.in"
 ```
 
 ---
