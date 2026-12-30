@@ -1846,6 +1846,22 @@ textarea:focus-visible {
   border-bottom: none;
 }
 
+.mobile-info-tabs {
+  display: none;
+}
+
+.optional-fields-toggle {
+  margin-bottom: var(--sp-4);
+  font-size: 0.86rem;
+}
+
+.optional-fields-toggle summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  padding: 6px 0;
+}
+
 /* --- Reduced Motion --- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -1956,12 +1972,26 @@ textarea:focus-visible {
     gap: var(--sp-3);
   }
 
+  .mobile-info-tabs {
+    display: flex;
+  }
+
+  .mobile-tab-hidden {
+    display: none;
+  }
+
   .footer-grid {
-    grid-template-columns: 1fr;
+    display: none;
   }
 
   .site-footer {
-    padding-bottom: calc(84px + env(safe-area-inset-bottom));
+    padding: var(--sp-4) 0 calc(76px + env(safe-area-inset-bottom));
+  }
+
+  .footer-bottom {
+    padding-top: 0;
+    justify-content: center;
+    text-align: center;
   }
 
   .toast-root {

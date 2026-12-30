@@ -33,6 +33,7 @@ export default function ShopDetailPage() {
 
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [mobileInfoTab, setMobileInfoTab] = useState("services"); // services | queue | info
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -252,10 +253,34 @@ export default function ShopDetailPage() {
       </div>
 
       <div className="container detail-layout">
-        <div>
-          <section className="panel">
+        <div className="detail-info-col">
+          <div className="mobile-info-tabs tabs" role="tablist" aria-label="Shop information">
+            <button
+              type="button"
+              className={`tab-btn ${mobileInfoTab === "services" ? "active" : ""}`}
+              onClick={() => setMobileInfoTab("services")}
+            >
+              Services ({shop.services.length})
+            </button>
+            <button
+              type="button"
+              className={`tab-btn ${mobileInfoTab === "queue" ? "active" : ""}`}
+              onClick={() => setMobileInfoTab("queue")}
+            >
+              Live Queue ({shop.queue.waiting_count})
+            </button>
+            <button
+              type="button"
+              className={`tab-btn ${mobileInfoTab === "info" ? "active" : ""}`}
+              onClick={() => setMobileInfoTab("info")}
+            >
+              Barbers &amp; Hours
+            </button>
+          </div>
+
+          <section className={`panel ${mobileInfoTab !== "services" ? "mobile-tab-hidden" : ""}`}>
             <div className="panel-header">
-              <h2>1. Services &amp; Prices</h2>
+              <h2>Services &amp; Prices</h2>
               <span className="form-hint">Tap to select</span>
             </div>
             <div className="service-list">
@@ -283,7 +308,7 @@ export default function ShopDetailPage() {
             </div>
           </section>
 
-          <section className="panel">
+          <section className={`panel ${mobileInfoTab !== "info" ? "mobile-tab-hidden" : ""}`}>
             <div className="panel-header">
               <h2>Barbers on duty</h2>
               <span className="form-hint">{shop.queue.active_barbers_count} active</span>
@@ -299,10 +324,10 @@ export default function ShopDetailPage() {
             </div>
           </section>
 
-          <section className="panel">
+          <section className={`panel ${mobileInfoTab !== "queue" ? "mobile-tab-hidden" : ""}`}>
             <div className="panel-header">
               <h2>Live Queue</h2>
-              <span className="form-hint">Names hidden for privacy</span>
+              <span className="form-hint">Names hidden</span>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: "10px", marginBottom: "14px" }}>
               <div className="preview-metric">
@@ -324,26 +349,21 @@ export default function ShopDetailPage() {
               ) : (
                 shop.queue.board.map((row, idx) => (
                   <div className="preview-row" key={idx}>
-                    <span>
-                      {row.status === "In Service" ? "In chair" : `Position #${row.position}`}
+                    <span style={{ minWidth: 0 }}>
+                      <strong>{row.status === "In Service" ? "In chair" : `#${row.position}`}</strong>
                       {" \u00b7 "}
                       <span style={{ color: "var(--ink-muted)" }}>
-                        {row.entry_type === "appointment" ? "Appointment" : "Walk-in"} ({row.duration_minutes} min)
+                        {row.entry_type === "appointment" ? "Booked" : "Walk-in"} ({row.duration_minutes}m)
                       </span>
                     </span>
-                    <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                      {row.status !== "In Service" && (
-                        <span className="form-hint mono">{formatWaitEstimate(row.estimated_wait_minutes, "Paused")}</span>
-                      )}
-                      <StatusBadge status={row.status} />
-                    </span>
+                    <StatusBadge status={row.status} />
                   </div>
                 ))
               )}
             </div>
           </section>
 
-          <section className="panel">
+          <section className={`panel ${mobileInfoTab !== "info" ? "mobile-tab-hidden" : ""}`}>
             <div className="panel-header">
               <h2>Opening hours</h2>
             </div>
@@ -411,35 +431,19 @@ export default function ShopDetailPage() {
 
           {mode === "appointment" ? (
             <form onSubmit={handleAppointmentSubmit} noValidate>
-              <div className="form-row-2">
-                <Select
-                  id="appt-date"
-                  label="Date"
-                  value={selectedDate}
-                  onChange={(e) => setSelectedDate(e.target.value)}
-                >
-                  {(meta.bookable_dates || []).map((d, idx) => (
-                    <option key={d} value={d}>
-                      {idx === 0 ? "Today, " : idx === 1 ? "Tomorrow, " : ""}
-                      {formatDateLabel(d)}
-                    </option>
-                  ))}
-                </Select>
-
-                <Select
-                  id="appt-barber"
-                  label="Barber"
-                  value={selectedBarberId}
-                  onChange={(e) => setSelectedBarberId(e.target.value)}
-                >
-                  <option value="">Any available</option>
-                  {shop.barbers.map((b) => (
-                    <option key={b.id} value={String(b.id)}>
-                      {b.name}
-                    </option>
-                  ))}
-                </Select>
-              </div>
+              <Select
+                id="appt-date"
+                label="Date"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+              >
+                {(meta.bookable_dates || []).map((d, idx) => (
+                  <option key={d} value={d}>
+                    {idx === 0 ? "Today, " : idx === 1 ? "Tomorrow, " : ""}
+                    {formatDateLabel(d)}
+                  </option>
+                ))}
+              </Select>
 
               <div className="form-group">
                 <label className="form-label">Pick a time (IST)</label>
@@ -495,26 +499,45 @@ export default function ShopDetailPage() {
                 />
               </div>
 
-              <Input
-                id="appt-email"
-                label="Email (optional)"
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
+              <details className="optional-fields-toggle">
+                <summary>More options (barber preference, email, notes)</summary>
+                <div style={{ paddingTop: "12px" }}>
+                  <Select
+                    id="appt-barber"
+                    label="Preferred barber"
+                    value={selectedBarberId}
+                    onChange={(e) => setSelectedBarberId(e.target.value)}
+                  >
+                    <option value="">Any available barber</option>
+                    {shop.barbers.map((b) => (
+                      <option key={b.id} value={String(b.id)}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </Select>
 
-              <Input
-                id="appt-notes"
-                label="Notes for the barber (optional)"
-                type="text"
-                maxLength={300}
-                placeholder="e.g. Short fade on sides"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-              />
+                  <Input
+                    id="appt-email"
+                    label="Email (optional)"
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    placeholder="you@example.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+
+                  <Input
+                    id="appt-notes"
+                    label="Notes for the barber (optional)"
+                    type="text"
+                    maxLength={300}
+                    placeholder="e.g. Short fade on sides"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                  />
+                </div>
+              </details>
 
               <p className="form-hint" style={{ margin: "0 0 14px" }}>
                 No advance payment required. The shop confirms your request, and holds your slot for {shop.grace_period_minutes} minutes.
