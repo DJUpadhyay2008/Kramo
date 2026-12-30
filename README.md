@@ -1,154 +1,103 @@
 # Kramo Barber Edition
 
-Appointment and live queue management platform for barber shops in Vadodara, Gujarat, India.
+Appointment and live queue management platform for barbershops in Vadodara, Gujarat, India.
 
 **Less waiting. More certainty.**
 
+## Stack
+
+- **Frontend:** React 19 + Vite 6 + React Router 7 PWA (`frontend/`, deployed on **Vercel**)
+- **Backend:** Python FastAPI + Uvicorn + SQLAlchemy 2.x + Pydantic v2 + PyJWT + bcrypt + SSE (`backend/`, deployed on **Render**)
+- **Database:** SQLite (`kramo_demo.db`) for local development, **Supabase PostgreSQL** (`supabase_schema.sql`) for production
+
 ## What is included
 
-This repository delivers a working full-stack demo built directly from `message.txt`, cleanly split between `backend/` and `frontend/` so a four-person team can develop modules independently.
+### Customer-facing PWA (`frontend/`)
+- **Home (`/`):** Barbershop overview, quick ticket lookup, and live shop status preview pulled from the API.
+- **Shops (`/shops`):** Browse barbershops with search, area filter, status filter, starting prices (`₹`), and live wait updates.
+- **Shop Detail (`/shops/:slug`):** View services, durations, pricing, opening hours, barber availability, anonymized live queue, book a time slot, or join the walk-in queue (supports `?mode=queue` for QR scans).
+- **Ticket Tracker (`/ticket` and `/ticket/:code`):** 4-step progress tracker, live queue position, estimated wait time, check-in, reschedule, cancel (releasing the slot), and optional browser alerts.
+- **Legal pages (`/privacy` and `/terms`):** Privacy Policy and Terms of Service.
 
-### Customer-facing application
-- **Home (`/`)**: Editorial landing page with a live queue preview pulled from the real database.
-- **Shops (`/shops`)**: Browse Vadodara barber shops with search, area filter, queue status filter, and live updates.
-- **Shop Detail (`/shops/:slug`)**: View services, durations, pricing, opening hours, barber status, anonymized live queue board, book an appointment, or join the walk-in queue.
-- **Ticket Tracker (`/ticket` and `/ticket/:code`)**: Follow live queue position, estimated wait time (explicitly marked as an estimate), check in at the shop, reschedule confirmed appointments, or cancel and release the slot.
-- **Legal pages (`/privacy` and `/terms`)**: Privacy Policy and Terms of Service linked cleanly in the footer.
-
-### Barber / Shop-Owner Dashboard
-- **Sign in (`/barber/login`)**: Authenticated portal with bcrypt password hashing, signed JWT session tokens, and strict business-level tenant isolation.
-- **Dashboard (`/barber`)**:
-  - Live queue counts, active chairs, today's confirmed appointments, and barbers on duty.
-  - Add walk-in customers with instant digital ticket generation.
-  - Mark arrived, start service (assign barber or auto-assign), complete service, skip absent entries.
-  - Pause and resume the walk-in queue with a visible customer note.
-  - Toggle shop open/closed status.
-  - Manage appointments (check in, start, complete, mark no-show and release slot).
-  - Toggle individual barber availability (`available`, `busy`, `off_duty`), recalculating customer wait estimates immediately.
-  - Add, edit, enable, or disable services and durations.
-  - Configure appointment grace period (minutes), slot interval, walk-in queue setting, and 7-day opening hours.
-  - Inspect `booking_history` audit trail and simulated reminder logs (`notifications`).
+### Barbershop Owner Dashboard (`/barber/login` and `/barber`)
+- Authenticated portal with bcrypt password hashing, JWT tokens, password rotation (`POST /api/auth/change-password`), and strict business-level tenant isolation.
+- **Live Queue & Approvals:** Accept or decline incoming appointment/queue requests, add walk-ins, mark arrived, start/complete service, skip absent customers, and pause/resume the queue.
+- **Shop Management:** Manage appointments (including no-show slot release), barber availability, services/prices, grace period, slot interval, and 7-day opening hours.
+- **Shop QR Code:** View, copy, and download a counter-ready QR code linking directly to `/shops/:slug?mode=queue`.
+- **Today's Summary & History:** Real database counts (`served_today`, `avg_wait_minutes`, `avg_service_minutes`, `cancelled_today`, `no_shows_today`) and audit log (`booking_history`).
 
 ## Folder structure
 
 ```
-/home/jaydatt/Kramo/
-├── message.txt                  # Original project handoff
-├── README.md                    # Setup and architecture guide
-├── DOMAIN_LAUNCH_CHECKLIST.md   # Pre-launch checklist (custom domain required)
-├── CNAME.example                # Custom domain placeholder
-├── .env.example                 # Environment variable template
+Kramo/
+├── README.md
+├── PILOT_READINESS.md           # Production readiness, onboarding & rollback guide
+├── DOMAIN_LAUNCH_CHECKLIST.md   # Pre-launch checklist
+├── render.yaml                  # Render Web Service blueprint (FastAPI backend)
+├── supabase_schema.sql          # PostgreSQL / Supabase DDL (10 tables)
 ├── requirements.txt             # Python dependencies
-├── supabase_schema.sql          # PostgreSQL / Supabase DDL (10 relational tables)
-├── run.sh                       # Convenience server launcher
+├── run.sh                       # Local server launcher
 ├── backend/
-│   ├── main.py                  # FastAPI entrypoint, SSE stream, static/SPA serving
-│   ├── config.py                # Environment configuration (no hardcoded secrets)
-│   ├── database.py              # SQLAlchemy engine (SQLite demo or PostgreSQL)
+│   ├── main.py                  # FastAPI entrypoint, SSE stream, SPA static serving
+│   ├── config.py                # Environment configuration & production secret checks
+│   ├── database.py              # SQLAlchemy engine (SQLite dev or Supabase Postgres)
 │   ├── models.py                # 10 relational ORM models
 │   ├── schemas.py               # Pydantic v2 validation schemas
 │   ├── auth.py                  # bcrypt + JWT + RBAC tenant isolation
-│   ├── queue_engine.py          # Wait estimate math, slot generation, no-show release
-│   ├── events.py                # In-process pub/sub for SSE live updates
+│   ├── queue_engine.py          # Wait estimates, slot generation, row locking, no-show release
+│   ├── events.py                # Thread-safe in-process SSE event bus
+│   ├── onboard_shop.py          # CLI to onboard real pilot shops & reset passwords
 │   ├── seed.py                  # Idempotent Vadodara demo shop seed data
 │   └── routers/
 │       ├── auth.py              # /api/auth/*
 │       ├── public.py            # /api/shops/*, /api/tickets/*
 │       └── barber.py            # /api/barber/* (authenticated)
-└── frontend/
-    ├── index.html               # SPA shell with favicon and metadata
-    ├── favicon.svg              # Geometric K brand mark SVG
-    ├── favicon.ico              # Multi-resolution ICO fallback
-    ├── robots.txt
-    ├── css/
-    │   └── styles.css           # Restrained editorial design system
-    └── js/
-        ├── app.js               # History API router, header, footer
-        ├── api.js               # Fetch wrapper + SSE subscriber
-        ├── icons.js             # Inline Lucide-style SVG icons
-        ├── utils.js             # Escaping, formatting, modals, toasts
-        └── pages/               # Home, shops, shop detail, ticket, barber, privacy, terms
+├── frontend/
+│   ├── package.json
+│   ├── vite.config.js           # Vite + vite-plugin-pwa config
+│   ├── vercel.json              # Vercel SPA rewrites & PWA cache headers
+│   ├── .env.example             # VITE_API_BASE_URL template
+│   ├── public/                  # Icons, manifest assets, barbershop hero photo
+│   └── src/
+│       ├── api.js               # Fetch wrapper + SSE subscriber + visibility refresh
+│       ├── styles.css           # Warm ivory/terracotta/olive design system
+│       ├── components/          # Layout, Icon, StatusBadge, Queue/Appt cards, UI primitives
+│       └── pages/               # Home, Shops, ShopDetail, Ticket, BarberLogin, BarberDashboard, Legal
+└── tests/                       # Isolated pytest backend & integration suite
 ```
 
-## Quick start (local demo)
+## Local development
 
-1. Install Python dependencies (if not already installed):
+1. **Backend setup:**
    ```bash
+   python3 -m venv .venv
+   source .venv/bin/activate
    pip install -r requirements.txt
    ```
-2. Optional: copy `.env.example` to `.env` to customize settings. By default, the app starts with a local SQLite database (`kramo_demo.db`) and seeds three clearly labeled Vadodara demo shops (`alkapuri-blade`, `fatehgunj-grooming`, `gotri-chair`).
-3. Start the server:
+2. **Frontend build (for serving via FastAPI on `:8000`):**
+   ```bash
+   cd frontend
+   npm install
+   npm run build
+   cd ..
+   ```
+   *(Or run `npm run dev` inside `frontend/` on `:5173` — Vite proxies `/api/*` to `http://127.0.0.1:8000`.)*
+3. **Start the server:**
    ```bash
    ./run.sh
    ```
-   Or directly:
-   ```bash
-   uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
-   ```
-4. Open `http://127.0.0.1:8000` in your browser.
-   - Interactive OpenAPI docs: `http://127.0.0.1:8000/docs`
-   - Sample tickets to track: `KR-1002` (walk-in queue), `KR-2001` (confirmed appointment), `KR-3001` (pending appointment approval), `KR-3002` (pending walk-in approval)
+4. Open `http://127.0.0.1:8000` (API docs at `http://127.0.0.1:8000/docs`).
+   - Sample demo tickets (local dev): `KR-1002`, `KR-2001`, `KR-3001`
+   - Demo owner logins (local dev only, password `demo-barber-123`): `alkapuri.demo@example.com`, `fatehgunj.demo@example.com`, `gotri.demo@example.com`
 
-## Demo barber accounts (local testing only)
+## Automated tests
 
-Password for all sample accounts: `demo-barber-123`
+```bash
+pytest -v tests/
+```
 
-- Alkapuri Blade & Comb: `alkapuri.demo@example.com`
-- Fatehgunj Grooming House: `fatehgunj.demo@example.com`
-- Gotri Chair & Razor: `gotri.demo@example.com`
+All tests run against an isolated temporary SQLite database and never touch `kramo_demo.db` or production Supabase.
 
-Disable demo seeding (`SEED_DEMO_DATA=false`) before deploying to production.
+## Deployment (Vercel + Render + Supabase)
 
-## Data source distinction
-
-- **Demo mode (default):** `DATABASE_URL` points to local SQLite (`kramo_demo.db`), labeled `demo_sqlite` in `/api/health`. Reminder notifications are stored as simulated rows in the `notifications` table.
-- **Production PostgreSQL / Supabase:** Apply `supabase_schema.sql`, set `DATABASE_URL` to your Supabase connection string, set `APP_ENV=production`, set a strong random `SECRET_KEY`, and set `SEED_DEMO_DATA=false`.
-
-## Core API endpoints
-
-| Method | Path | Access | Purpose |
-| ------ | ---- | ------ | ------- |
-| GET | `/api/health` | Public | Health check and DB data source |
-| GET | `/api/meta` | Public | IST date and bookable dates |
-| GET | `/api/shops` | Public | List shops with filters and live wait estimates |
-| GET | `/api/shops/{slug}` | Public | Shop detail, services, barbers, hours, anonymized queue |
-| GET | `/api/shops/{slug}/slots` | Public | Available slots excluding active bookings |
-| POST | `/api/shops/{slug}/appointments` | Public | Create confirmed appointment |
-| POST | `/api/shops/{slug}/queue` | Public | Join open walk-in queue |
-| GET | `/api/tickets/{code}` | Public | Lookup ticket (masked phone) |
-| POST | `/api/tickets/{code}/check-in` | Public | Check in at shop |
-| POST | `/api/tickets/{code}/cancel` | Public | Cancel ticket and release slot |
-| POST | `/api/tickets/{code}/reschedule` | Public | Move confirmed appointment |
-| POST | `/api/auth/login` | Public | Barber / shop owner login |
-| POST | `/api/auth/logout` | Public | Clear session cookie |
-| GET | `/api/auth/me` | Auth | Current user and owned branches |
-| GET | `/api/barber/shops/{slug}/dashboard` | Barber | Full operational dashboard and pending approvals |
-| POST | `/api/barber/shops/{slug}/queue/{id}/approve` | Admin (`owner`) | Approve pending walk-in request into live queue |
-| POST | `/api/barber/shops/{slug}/queue/{id}/decline` | Admin (`owner`) | Decline pending walk-in request with reason |
-| POST | `/api/barber/shops/{slug}/appointments/{id}/approve` | Admin (`owner`) | Approve pending appointment into Confirmed |
-| POST | `/api/barber/shops/{slug}/appointments/{id}/decline` | Admin (`owner`) | Decline pending appointment and release slot |
-| POST | `/api/barber/shops/{slug}/walk-in` | Barber | Add walk-in entry directly at desk |
-| POST | `/api/barber/shops/{slug}/queue/{id}/arrive` | Barber | Mark waiting entry arrived |
-| POST | `/api/barber/shops/{slug}/queue/{id}/start` | Barber | Start service and assign barber |
-| POST | `/api/barber/shops/{slug}/queue/{id}/complete` | Barber | Complete service |
-| POST | `/api/barber/shops/{slug}/queue/{id}/skip` | Barber | Mark no-show or cancelled |
-| PATCH | `/api/barber/shops/{slug}/appointments/{id}/status` | Barber | Manage appointment status & release slot |
-| PATCH | `/api/barber/shops/{slug}/queue-toggle` | Barber | Pause or resume queue |
-| PATCH | `/api/barber/shops/{slug}/settings` | Barber | Update open status, walk-ins, grace period |
-| PATCH | `/api/barber/shops/{slug}/barbers/{id}` | Barber | Update barber availability |
-| POST/PATCH | `/api/barber/shops/{slug}/services` | Barber | Create or update services |
-| PUT | `/api/barber/shops/{slug}/hours` | Barber | Update weekly opening hours |
-| GET | `/api/events/{channel}` | Public | SSE live updates stream |
-
-## Suggested 4-person team split
-
-1. **Backend & Queue Engine:** `backend/queue_engine.py`, `backend/routers/public.py`, automated tests.
-2. **Database & Auth:** `backend/models.py`, `backend/auth.py`, `supabase_schema.sql`, Supabase Auth migration.
-3. **Customer Frontend:** `frontend/js/pages/home.js`, `shops.js`, `shop_detail.js`, `ticket.js`.
-4. **Barber Dashboard & Ops:** `frontend/js/pages/barber_dash.js`, `barber_login.js`, notifications provider integration, deployment.
-
-*(Frontend uses clean modular ES modules with zero build step right now because Node.js is not required to run it; the FastAPI REST API stays completely decoupled if you later decide to mount a React + Vite frontend.)*
-
-## Before launching publicly
-
-Review [DOMAIN_LAUNCH_CHECKLIST.md](./DOMAIN_LAUNCH_CHECKLIST.md). Do not launch live until a custom domain, HTTPS, production database, strong secret key, and final legal contact details are connected.
+See [PILOT_READINESS.md](./PILOT_READINESS.md) for full environment variables, shop onboarding (`python -m backend.onboard_shop`), manual verification steps, and rollback instructions.
