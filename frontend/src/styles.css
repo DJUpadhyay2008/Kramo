@@ -1891,6 +1891,57 @@ textarea:focus-visible {
   background: var(--surface-subtle);
 }
 
+/* --- PWA Install Banner --- */
+.pwa-install-banner {
+  position: fixed;
+  left: var(--sp-5);
+  bottom: var(--sp-5);
+  z-index: 90;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  padding: var(--sp-3) var(--sp-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  max-width: 420px;
+}
+
+.pwa-install-content {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.pwa-install-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  flex-shrink: 0;
+}
+
+.pwa-install-title {
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: var(--ink);
+}
+
+.pwa-install-desc {
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+  line-height: 1.35;
+}
+
+.pwa-install-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
 /* --- Reduced Motion --- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -2028,6 +2079,14 @@ textarea:focus-visible {
     left: var(--sp-4);
     bottom: calc(74px + env(safe-area-inset-bottom));
     max-width: none;
+  }
+
+  .pwa-install-banner {
+    left: var(--sp-3);
+    right: var(--sp-3);
+    bottom: calc(72px + env(safe-area-inset-bottom));
+    max-width: none;
+    flex-wrap: wrap;
   }
 
   .mobile-bottom-nav {

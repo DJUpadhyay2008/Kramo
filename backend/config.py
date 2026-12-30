@@ -51,6 +51,14 @@ class Settings:
         "true",
         "yes",
     }
+    ENABLE_PUBLIC_DEMO_LOGIN: bool = os.getenv(
+        "ENABLE_PUBLIC_DEMO_LOGIN",
+        "true" if os.getenv("APP_ENV", "development").strip().lower() != "production" else "false",
+    ).strip().lower() in {
+        "1",
+        "true",
+        "yes",
+    }
     SUPABASE_URL: str = os.getenv("SUPABASE_URL", "").strip()
     FRONTEND_DIR: Path = BASE_DIR / "frontend"
 

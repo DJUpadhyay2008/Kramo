@@ -551,8 +551,26 @@ export default function ShopDetailPage() {
                 </div>
               </details>
 
+              {selectedService && selectedTime && (
+                <div
+                  style={{
+                    background: "var(--bg)",
+                    border: "1px solid var(--border)",
+                    borderRadius: "var(--radius-md)",
+                    padding: "10px 12px",
+                    marginBottom: "12px",
+                    fontSize: "0.84rem",
+                    color: "var(--ink-secondary)",
+                  }}
+                >
+                  <strong style={{ color: "var(--ink)" }}>Booking summary:</strong>{" "}
+                  {selectedService.name} ({formatInr(selectedService.price_inr)}) on{" "}
+                  {formatDateLabel(selectedDate)} at <span className="mono">{selectedTime}</span> IST.
+                </div>
+              )}
+
               <p className="form-hint" style={{ margin: "0 0 14px" }}>
-                No advance payment required. The shop confirms your request, and holds your slot for {shop.grace_period_minutes} minutes.
+                No advance payment required. You'll get a ticket code to track your booking online. Slot held for {shop.grace_period_minutes} minutes.
               </p>
 
               <Button type="submit" variant="primary" size="lg" full disabled={submitting}>

@@ -239,8 +239,13 @@ export default function CustomerDashboardPage() {
           </div>
           {bookings.upcoming_appointments.length === 0 ? (
             <EmptyState
-              title="No upcoming appointments"
-              description="Book a time slot in advance at any open barbershop."
+              title="You haven't booked a haircut yet."
+              description="Find a barbershop in Vadodara to reserve a time slot or join a live walk-in queue."
+              action={
+                <Link to="/shops" className="btn btn-primary btn-sm">
+                  Find a barbershop
+                </Link>
+              }
             />
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
@@ -313,7 +318,7 @@ export default function CustomerDashboardPage() {
           </section>
 
           {/* 4. Profile Settings */}
-          <section className="panel" style={{ marginBottom: 0 }}>
+          <section id="customer-profile" className="panel" style={{ marginBottom: 0 }}>
             <div className="panel-header">
               <h2>Your Profile</h2>
             </div>

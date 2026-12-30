@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { getStoredUser, getToken, setStoredUser, setToken, apiRequest } from "../api.js";
 import { Icon } from "./Icon.jsx";
+import { PWAInstallPrompt } from "./PWAInstallPrompt.jsx";
 
 export function Layout({ children }) {
   const location = useLocation();
@@ -98,19 +99,31 @@ export function Layout({ children }) {
                     Home
                   </Link>
                   <Link to="/shops" className={isActive("/shops") ? "active" : ""}>
-                    Shops
+                    Find Shops
                   </Link>
-                  {isCustomerSignedIn && (
-                    <Link to="/dashboard" className={isActive("/dashboard") ? "active" : ""}>
-                      My Dashboard
-                    </Link>
+                  {isCustomerSignedIn ? (
+                    <>
+                      <Link to="/dashboard" className={currentPath === "/dashboard" ? "active" : ""}>
+                        My Bookings
+                      </Link>
+                      <a href="/dashboard#profile" onClick={(e) => {
+                        e.preventDefault();
+                        navigate("/dashboard");
+                        window.setTimeout(() => document.getElementById("customer-profile")?.scrollIntoView({ behavior: "smooth" }), 120);
+                      }}>
+                        My Account
+                      </a>
+                    </>
+                  ) : (
+                    <>
+                      <Link to="/ticket" className={isActive("/ticket") ? "active" : ""}>
+                        Track Ticket
+                      </Link>
+                      <Link to="/login" className={isActive("/login") || isActive("/register") ? "active" : ""}>
+                        Sign In
+                      </Link>
+                    </>
                   )}
-                  <Link to="/ticket" className={isActive("/ticket") ? "active" : ""}>
-                    My Ticket
-                  </Link>
-                  <a href="/#how-it-works" onClick={handleHowItWorks}>
-                    How it works
-                  </a>
                 </nav>
                 <div className="header-actions">
                   {isCustomerSignedIn ? (
@@ -226,6 +239,8 @@ export function Layout({ children }) {
           </div>
         </footer>
 
+        {!isBarberRoute && <PWAInstallPrompt />}
+
         {!isBarberRoute && (
           <nav className="mobile-bottom-nav" aria-label="Customer quick navigation">
             <Link to="/" className={`bottom-nav-item ${isActive("/") ? "active" : ""}`}>
@@ -234,18 +249,18 @@ export function Layout({ children }) {
             </Link>
             <Link to="/shops" className={`bottom-nav-item ${isActive("/shops") ? "active" : ""}`}>
               <Icon name="scissors" className="icon-sm" />
-              <span>Shops</span>
+              <span>Find Shops</span>
             </Link>
             <Link
               to={isCustomerSignedIn ? "/dashboard" : isOwnerSignedIn ? "/barber" : "/login"}
               className={`bottom-nav-item ${isActive("/dashboard") || isActive("/login") || isActive("/register") ? "active" : ""}`}
             >
               <Icon name="user" className="icon-sm" />
-              <span>{isCustomerSignedIn ? "Account" : isOwnerSignedIn ? "Shop" : "Sign In"}</span>
+              <span>{isCustomerSignedIn ? "My Bookings" : isOwnerSignedIn ? "Shop" : "Sign In"}</span>
             </Link>
             <Link to="/ticket" className={`bottom-nav-item ${isActive("/ticket") ? "active" : ""}`}>
               <Icon name="ticket" className="icon-sm" />
-              <span>Ticket</span>
+              <span>Track Ticket</span>
             </Link>
           </nav>
         )}

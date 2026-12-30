@@ -16,6 +16,7 @@ from backend.models import (
     Appointment,
     Barber,
     Branch,
+    Business,
     BusinessHour,
     QueueEntry,
     Service,
@@ -238,15 +239,73 @@ def _serialize_ticket(db: Session, ticket_code: str) -> dict:
     }
 
 
+DEMO_OWNER_SPECS = [
+    ("alkapuri.demo@example.com", "Alkapuri Blade & Comb"),
+    ("fatehgunj.demo@example.com", "Fatehgunj Grooming House"),
+]
+
+DEMO_CUSTOMER_SPECS = [
+    ("aarav.demo@example.com", "Customer A — Upcoming booking"),
+    ("siddharth.demo@example.com", "Customer B — Live queue"),
+    ("kabir.demo@example.com", "Customer C — Booking history"),
+]
+
+
 @router.get("/meta")
-def get_meta():
+def get_meta(db: Session = Depends(get_db)):
     settings = get_settings()
     local_today = now_ist().date()
+
+    demo_owners: list[dict] = []
+    demo_customers: list[dict] = []
+
+    if settings.ENABLE_PUBLIC_DEMO_LOGIN:
+        for email, shop_label in DEMO_OWNER_SPECS:
+            user = db.scalar(
+                select(User).where(
+                    User.email == email,
+                    User.role == "owner",
+                    User.is_active.is_(True),
+                    User.business_id.is_not(None),
+                )
+            )
+            if not user:
+                continue
+            biz = db.get(Business, user.business_id)
+            branch = db.scalar(
+                select(Branch).where(
+                    Branch.business_id == user.business_id,
+                    Branch.is_demo.is_(True),
+                )
+            )
+            if biz and biz.is_demo and branch:
+                demo_owners.append({"shop": branch.name or shop_label, "email": user.email})
+
+        for email, label in DEMO_CUSTOMER_SPECS:
+            user = db.scalar(
+                select(User).where(
+                    User.email == email,
+                    User.role == "customer",
+                    User.is_active.is_(True),
+                )
+            )
+            if user:
+                demo_customers.append({"label": label, "email": user.email})
+
+    demo_available = bool(
+        settings.ENABLE_PUBLIC_DEMO_LOGIN and (demo_owners or demo_customers)
+    )
+
     return {
         "app_name": settings.APP_NAME,
         "market": "Vadodara, Gujarat, India",
         "data_source": settings.data_source_label,
-        "is_demo_mode": settings.is_sqlite or settings.SEED_DEMO_DATA,
+        "is_demo_mode": demo_available,
+        "demo_login": {
+            "enabled": settings.ENABLE_PUBLIC_DEMO_LOGIN,
+            "owners": demo_owners,
+            "customers": demo_customers,
+        },
         "today_ist": local_today.isoformat(),
         "bookable_dates": [(local_today + timedelta(days=i)).isoformat() for i in range(7)],
     }

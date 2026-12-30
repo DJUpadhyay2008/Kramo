@@ -1,60 +1,52 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { apiRequest, setStoredUser, setToken } from "../api.js";
 import { useToast } from "../components/Toast.jsx";
 import { Alert } from "../components/ui/Alert.jsx";
 import { Button } from "../components/ui/Button.jsx";
 import { Input } from "../components/ui/Input.jsx";
 
-const DEMO_CUSTOMERS = [
-  {
-    label: "Customer A (Upcoming booking)",
-    email: "aarav.demo@example.com",
-    password: "demo-customer-123",
-  },
-  {
-    label: "Customer B (Live queue)",
-    email: "siddharth.demo@example.com",
-    password: "demo-customer-123",
-  },
-  {
-    label: "Customer C (Booking history)",
-    email: "kabir.demo@example.com",
-    password: "demo-customer-123",
-  },
-];
-
-const DEMO_OWNERS = [
-  { label: "Owner: Alkapuri Blade & Comb", email: "alkapuri.demo@example.com", password: "demo-barber-123" },
-  { label: "Owner: Fatehgunj Grooming House", email: "fatehgunj.demo@example.com", password: "demo-barber-123" },
-];
-
 export default function AuthPage({ initialTab = "login", ownerHint = false }) {
   const navigate = useNavigate();
   const showToast = useToast();
 
-  const [tab, setTab] = useState(initialTab); // login | register
+  // Owner portal (/barber/login) is strictly sign-in only (no customer registration tab)
+  const [tab, setTab] = useState(ownerHint ? "login" : initialTab);
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
-  // Registration fields
+  // Registration fields (customer only)
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [regEmail, setRegEmail] = useState("");
 
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [isDemoMode, setIsDemoMode] = useState(false);
+  const [demoLogin, setDemoLogin] = useState({ enabled: false, owners: [], customers: [] });
 
   useEffect(() => {
-    setTab(initialTab);
-  }, [initialTab]);
+    setTab(ownerHint ? "login" : initialTab);
+    setError("");
+  }, [initialTab, ownerHint]);
 
   useEffect(() => {
-    document.title = tab === "register" ? "Create Account | Kramo" : "Sign In | Kramo";
+    document.title = ownerHint
+      ? "Shop Owner Sign In | Kramo"
+      : tab === "register"
+        ? "Create Customer Account | Kramo"
+        : "Customer Sign In | Kramo";
+
     apiRequest("/api/meta")
-      .then((m) => setIsDemoMode(Boolean(m?.is_demo_mode)))
+      .then((m) => {
+        if (m?.demo_login) {
+          setDemoLogin({
+            enabled: Boolean(m.demo_login.enabled),
+            owners: Array.isArray(m.demo_login.owners) ? m.demo_login.owners : [],
+            customers: Array.isArray(m.demo_login.customers) ? m.demo_login.customers : [],
+          });
+        }
+      })
       .catch(() => {});
 
     apiRequest("/api/auth/me")
@@ -69,7 +61,7 @@ export default function AuthPage({ initialTab = "login", ownerHint = false }) {
         }
       })
       .catch(() => {});
-  }, [tab, navigate]);
+  }, [tab, ownerHint, navigate]);
 
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
@@ -130,6 +122,9 @@ export default function AuthPage({ initialTab = "login", ownerHint = false }) {
     }
   };
 
+  const demoList = ownerHint ? demoLogin.owners : demoLogin.customers;
+  const showDemoSection = demoLogin.enabled && tab === "login" && demoList.length > 0;
+
   return (
     <div className="auth-wrap">
       <div className="panel">
@@ -140,46 +135,48 @@ export default function AuthPage({ initialTab = "login", ownerHint = false }) {
         </div>
 
         <h1 style={{ margin: "0 0 6px", fontSize: "1.45rem", letterSpacing: "-0.02em" }}>
-          {tab === "register"
-            ? "Create your customer account"
-            : ownerHint
-              ? "Shop owner sign in"
-              : "Sign in to Kramo"}
+          {ownerHint
+            ? "Shop owner sign in"
+            : tab === "register"
+              ? "Create your customer account"
+              : "Customer sign in"}
         </h1>
         <p style={{ margin: "0 0 18px", fontSize: "0.9rem", color: "var(--ink-secondary)" }}>
-          {tab === "register"
-            ? "Track bookings, view live wait times, and book in two taps."
-            : ownerHint
-              ? "Sign in to manage your shop's queue, bookings, and services."
-              : "Customers and shop owners sign in here — we'll take you to your dashboard."}
+          {ownerHint
+            ? "Sign in with your shop credentials to manage your queue, bookings, and services."
+            : tab === "register"
+              ? "Book haircuts faster, track your live queue position, and view past visits."
+              : "Sign in with your phone number or email to manage your bookings and live queue."}
         </p>
 
-        <div className="tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "login"}
-            className={`tab-btn ${tab === "login" ? "active" : ""}`}
-            onClick={() => {
-              setTab("login");
-              setError("");
-            }}
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "register"}
-            className={`tab-btn ${tab === "register" ? "active" : ""}`}
-            onClick={() => {
-              setTab("register");
-              setError("");
-            }}
-          >
-            Create Customer Account
-          </button>
-        </div>
+        {!ownerHint && (
+          <div className="tabs" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "login"}
+              className={`tab-btn ${tab === "login" ? "active" : ""}`}
+              onClick={() => {
+                setTab("login");
+                setError("");
+              }}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "register"}
+              className={`tab-btn ${tab === "register" ? "active" : ""}`}
+              onClick={() => {
+                setTab("register");
+                setError("");
+              }}
+            >
+              Create Account
+            </button>
+          </div>
+        )}
 
         {error && (
           <Alert variant="error" style={{ marginBottom: "14px" }}>
@@ -187,15 +184,15 @@ export default function AuthPage({ initialTab = "login", ownerHint = false }) {
           </Alert>
         )}
 
-        {tab === "login" ? (
+        {tab === "login" || ownerHint ? (
           <form onSubmit={handleLoginSubmit} noValidate>
             <Input
               id="auth-identifier"
-              label={ownerHint ? "Owner email" : "Email or phone number"}
+              label={ownerHint ? "Owner email" : "Phone number or email"}
               type="text"
               autoComplete="username"
               required
-              placeholder={ownerHint ? "owner@yourshop.com" : "you@example.com or +91 98250 12345"}
+              placeholder={ownerHint ? "owner@yourshop.com" : "+91 98250 12345 or you@example.com"}
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
             />
@@ -292,53 +289,77 @@ export default function AuthPage({ initialTab = "login", ownerHint = false }) {
           </form>
         )}
 
-        {isDemoMode && tab === "login" && (
-          <details className="demo-creds-box">
-            <summary>Demo accounts (local / demo testing only)</summary>
-            <div style={{ marginTop: "10px", fontWeight: 600, color: "var(--ink)" }}>Customers</div>
-            {DEMO_CUSTOMERS.map((acc) => (
-              <div className="demo-cred-row" key={acc.email}>
-                <div>
-                  <div style={{ fontWeight: 600 }}>{acc.label}</div>
-                  <div className="mono" style={{ fontSize: "0.75rem", color: "var(--ink-muted)" }}>
-                    {acc.email}
+        {showDemoSection && (
+          <div className="demo-creds-box" style={{ marginTop: "20px" }}>
+            <div style={{ fontWeight: 700, fontSize: "0.86rem", color: "var(--ink)", marginBottom: "4px" }}>
+              Explore Kramo with a demo account
+            </div>
+            <p className="form-hint" style={{ margin: "0 0 10px" }}>
+              Fills credentials below so you can review and click <strong>Sign In</strong>.
+            </p>
+            {ownerHint
+              ? demoLogin.owners.map((acc) => (
+                  <div className="demo-cred-row" key={acc.email}>
+                    <div>
+                      <div style={{ fontWeight: 600 }}>{acc.shop}</div>
+                      <div className="mono" style={{ fontSize: "0.75rem", color: "var(--ink-muted)" }}>
+                        {acc.email}
+                      </div>
+                    </div>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setIdentifier(acc.email);
+                        setPassword("demo-barber-123");
+                        setError("");
+                      }}
+                    >
+                      Try Demo Owner
+                    </Button>
                   </div>
-                </div>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    setIdentifier(acc.email);
-                    setPassword(acc.password);
-                  }}
-                >
-                  Fill
-                </Button>
-              </div>
-            ))}
-            <div style={{ marginTop: "12px", fontWeight: 600, color: "var(--ink)" }}>Shop Owners</div>
-            {DEMO_OWNERS.map((acc) => (
-              <div className="demo-cred-row" key={acc.email}>
-                <div>
-                  <div style={{ fontWeight: 600 }}>{acc.label}</div>
-                  <div className="mono" style={{ fontSize: "0.75rem", color: "var(--ink-muted)" }}>
-                    {acc.email}
+                ))
+              : demoLogin.customers.map((acc) => (
+                  <div className="demo-cred-row" key={acc.email}>
+                    <div>
+                      <div style={{ fontWeight: 600 }}>{acc.label}</div>
+                      <div className="mono" style={{ fontSize: "0.75rem", color: "var(--ink-muted)" }}>
+                        {acc.email}
+                      </div>
+                    </div>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setIdentifier(acc.email);
+                        setPassword("demo-customer-123");
+                        setError("");
+                      }}
+                    >
+                      Try Demo Customer
+                    </Button>
                   </div>
-                </div>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    setIdentifier(acc.email);
-                    setPassword(acc.password);
-                  }}
-                >
-                  Fill
-                </Button>
-              </div>
-            ))}
-          </details>
+                ))}
+          </div>
         )}
+
+        <div style={{ marginTop: "18px", paddingTop: "14px", borderTop: "1px solid var(--border)", fontSize: "0.86rem", color: "var(--ink-secondary)", textAlign: "center" }}>
+          {ownerHint ? (
+            <>
+              Looking for customer login?{" "}
+              <Link to="/login" style={{ color: "var(--accent)", fontWeight: 600 }}>
+                Customer Sign In
+              </Link>
+            </>
+          ) : (
+            <>
+              Are you a barbershop owner?{" "}
+              <Link to="/barber/login" style={{ color: "var(--accent)", fontWeight: 600 }}>
+                Shop Owner Sign In
+              </Link>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );
