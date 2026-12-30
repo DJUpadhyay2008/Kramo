@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS businesses (
 CREATE TABLE IF NOT EXISTS users (
   id SERIAL PRIMARY KEY,
   email VARCHAR(180) NOT NULL UNIQUE,
+  phone VARCHAR(32) UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
   full_name VARCHAR(120) NOT NULL,
   role VARCHAR(32) NOT NULL DEFAULT 'barber' CHECK (role IN ('owner', 'barber', 'customer')),
@@ -93,6 +94,7 @@ CREATE TABLE IF NOT EXISTS appointments (
   service_id INTEGER NOT NULL REFERENCES services(id) ON DELETE RESTRICT,
   preferred_barber_id INTEGER REFERENCES barbers(id) ON DELETE SET NULL,
   assigned_barber_id INTEGER REFERENCES barbers(id) ON DELETE SET NULL,
+  customer_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
   customer_name VARCHAR(120) NOT NULL,
   customer_phone VARCHAR(32) NOT NULL,
   customer_email VARCHAR(180),
@@ -126,6 +128,7 @@ CREATE TABLE IF NOT EXISTS queue_entries (
   appointment_id INTEGER REFERENCES appointments(id) ON DELETE SET NULL,
   preferred_barber_id INTEGER REFERENCES barbers(id) ON DELETE SET NULL,
   assigned_barber_id INTEGER REFERENCES barbers(id) ON DELETE SET NULL,
+  customer_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
   customer_name VARCHAR(120) NOT NULL,
   customer_phone VARCHAR(32) NOT NULL,
   entry_type VARCHAR(24) NOT NULL DEFAULT 'walk_in' CHECK (entry_type IN ('walk_in', 'appointment')),

@@ -4,7 +4,8 @@ import HomePage from "./pages/HomePage.jsx";
 import ShopsPage from "./pages/ShopsPage.jsx";
 import ShopDetailPage from "./pages/ShopDetailPage.jsx";
 import TicketPage from "./pages/TicketPage.jsx";
-import BarberLoginPage from "./pages/BarberLoginPage.jsx";
+import AuthPage from "./pages/AuthPage.jsx";
+import CustomerDashboardPage from "./pages/CustomerDashboardPage.jsx";
 import BarberDashboardPage from "./pages/BarberDashboardPage.jsx";
 import PrivacyPage from "./pages/PrivacyPage.jsx";
 import TermsPage from "./pages/TermsPage.jsx";
@@ -39,7 +40,10 @@ export default function App() {
         <Route path="/shops/:slug" element={<ShopDetailPage />} />
         <Route path="/ticket" element={<TicketPage />} />
         <Route path="/ticket/:code" element={<TicketPage />} />
-        <Route path="/barber/login" element={<BarberLoginPage />} />
+        <Route path="/login" element={<AuthPage initialTab="login" />} />
+        <Route path="/register" element={<AuthPage initialTab="register" />} />
+        <Route path="/dashboard" element={<CustomerDashboardPage />} />
+        <Route path="/barber/login" element={<AuthPage initialTab="login" ownerHint />} />
         <Route path="/barber" element={<BarberDashboardPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/terms" element={<TermsPage />} />

@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from backend.auth import get_optional_current_user
 from backend.config import get_settings
 from backend.database import get_db
 from backend.events import event_bus
@@ -18,6 +19,7 @@ from backend.models import (
     BusinessHour,
     QueueEntry,
     Service,
+    User,
 )
 from backend.queue_engine import (
     ACTIVE_APPT_STATUSES,
@@ -54,6 +56,27 @@ def _get_branch_or_404(db: Session, slug: str) -> Branch:
     if not branch:
         raise HTTPException(status_code=404, detail="Barber shop not found.")
     return branch
+
+
+def _assert_ticket_mutation_allowed(
+    current_user: User | None,
+    queue_entry: QueueEntry | None,
+    appointment: Appointment | None,
+) -> None:
+    owner_user_id = (
+        (queue_entry.customer_user_id if queue_entry else None)
+        or (appointment.customer_user_id if appointment else None)
+    )
+    if (
+        owner_user_id is not None
+        and current_user is not None
+        and current_user.role == "customer"
+        and current_user.id != owner_user_id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to modify another customer's ticket.",
+        )
 
 
 def _serialize_branch_card(db: Session, branch: Branch) -> dict:
@@ -420,6 +443,7 @@ def get_available_slots(
 def create_appointment(
     slug: str,
     payload: AppointmentCreateRequest,
+    current_user: User | None = Depends(get_optional_current_user),
     db: Session = Depends(get_db),
 ):
     branch = _get_branch_or_404(db, slug)
@@ -473,6 +497,7 @@ def create_appointment(
         branch_id=branch.id,
         service_id=service.id,
         preferred_barber_id=payload.preferred_barber_id,
+        customer_user_id=current_user.id if (current_user and current_user.role == "customer") else None,
         customer_name=payload.customer_name,
         customer_phone=payload.customer_phone,
         customer_email=str(payload.customer_email) if payload.customer_email else None,
@@ -529,6 +554,7 @@ def create_appointment(
 def join_walkin_queue(
     slug: str,
     payload: QueueJoinRequest,
+    current_user: User | None = Depends(get_optional_current_user),
     db: Session = Depends(get_db),
 ):
     branch = _get_branch_or_404(db, slug)
@@ -575,6 +601,7 @@ def join_walkin_queue(
         branch_id=branch.id,
         service_id=service.id,
         preferred_barber_id=payload.preferred_barber_id,
+        customer_user_id=current_user.id if (current_user and current_user.role == "customer") else None,
         customer_name=payload.customer_name,
         customer_phone=payload.customer_phone,
         entry_type="walk_in",
@@ -628,13 +655,18 @@ def get_ticket(ticket_code: str, db: Session = Depends(get_db)):
 
 
 @router.post("/tickets/{ticket_code}/check-in")
-def check_in_ticket(ticket_code: str, db: Session = Depends(get_db)):
+def check_in_ticket(
+    ticket_code: str,
+    current_user: User | None = Depends(get_optional_current_user),
+    db: Session = Depends(get_db),
+):
     code = ticket_code.strip().upper()
     queue_entry = db.scalar(select(QueueEntry).where(QueueEntry.ticket_code == code))
     appointment = db.scalar(select(Appointment).where(Appointment.ticket_code == code))
 
     if not queue_entry and not appointment:
         raise HTTPException(status_code=404, detail="Ticket not found.")
+    _assert_ticket_mutation_allowed(current_user, queue_entry, appointment)
 
     branch = db.get(Branch, queue_entry.branch_id if queue_entry else appointment.branch_id)
     lock_branch_for_update(db, branch.id)
@@ -717,6 +749,7 @@ def check_in_ticket(ticket_code: str, db: Session = Depends(get_db)):
 def cancel_ticket(
     ticket_code: str,
     payload: TicketCancelRequest,
+    current_user: User | None = Depends(get_optional_current_user),
     db: Session = Depends(get_db),
 ):
     code = ticket_code.strip().upper()
@@ -725,6 +758,7 @@ def cancel_ticket(
 
     if not queue_entry and not appointment:
         raise HTTPException(status_code=404, detail="Ticket not found.")
+    _assert_ticket_mutation_allowed(current_user, queue_entry, appointment)
 
     branch = db.get(Branch, queue_entry.branch_id if queue_entry else appointment.branch_id)
     now = utcnow()
@@ -792,6 +826,7 @@ def cancel_ticket(
 def reschedule_ticket(
     ticket_code: str,
     payload: TicketRescheduleRequest,
+    current_user: User | None = Depends(get_optional_current_user),
     db: Session = Depends(get_db),
 ):
     code = ticket_code.strip().upper()
@@ -801,6 +836,7 @@ def reschedule_ticket(
             status_code=404,
             detail="Only booked appointments can be rescheduled. Walk-in tickets can be cancelled instead.",
         )
+    _assert_ticket_mutation_allowed(current_user, None, appointment)
     if appointment.status not in {PENDING_STATUS, "Confirmed"}:
         raise HTTPException(
             status_code=409,

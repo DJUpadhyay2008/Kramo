@@ -49,7 +49,7 @@ def normalize_name(raw: str) -> str:
 # --- Auth ---
 
 class LoginRequest(BaseModel):
-    email: EmailStr
+    email: str = Field(min_length=3, max_length=180)
     password: str = Field(min_length=4, max_length=128)
 
 
@@ -58,9 +58,43 @@ class UserSummary(BaseModel):
 
     id: int
     email: str
+    phone: str | None = None
     full_name: str
     role: str
     business_id: int | None
+
+
+class CustomerRegisterRequest(BaseModel):
+    full_name: str
+    phone: str
+    email: EmailStr | None = None
+    password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("full_name")
+    @classmethod
+    def _val_name(cls, v: str) -> str:
+        return normalize_name(v)
+
+    @field_validator("phone")
+    @classmethod
+    def _val_phone(cls, v: str) -> str:
+        return normalize_phone(v)
+
+
+class CustomerProfileUpdateRequest(BaseModel):
+    full_name: str | None = None
+    phone: str | None = None
+    email: EmailStr | None = None
+
+    @field_validator("full_name")
+    @classmethod
+    def _val_name(cls, v: str | None) -> str | None:
+        return normalize_name(v) if v is not None else None
+
+    @field_validator("phone")
+    @classmethod
+    def _val_phone(cls, v: str | None) -> str | None:
+        return normalize_phone(v) if v is not None else None
 
 
 class LoginResponse(BaseModel):

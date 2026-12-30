@@ -222,6 +222,37 @@ def seed_demo_database(db: Session) -> bool:
         db.flush()
         created_branches[branch.slug] = (branch, barber_objs, service_objs)
 
+    # Seed 3 realistic demo customer accounts (local/demo only)
+    cust_a = User(
+        email="aarav.demo@example.com",
+        phone="+91 98250 00444",
+        password_hash=hash_password("demo-customer-123"),
+        full_name="Yash Trivedi",
+        role="customer",
+        business_id=None,
+        is_active=True,
+    )
+    cust_b = User(
+        email="siddharth.demo@example.com",
+        phone="+91 98250 00222",
+        password_hash=hash_password("demo-customer-123"),
+        full_name="Siddharth Shah",
+        role="customer",
+        business_id=None,
+        is_active=True,
+    )
+    cust_c = User(
+        email="kabir.demo@example.com",
+        phone="+91 98250 01414",
+        password_hash=hash_password("demo-customer-123"),
+        full_name="Kabir Verma",
+        role="customer",
+        business_id=None,
+        is_active=True,
+    )
+    db.add_all([cust_a, cust_b, cust_c])
+    db.flush()
+
     # Seed realistic live queue entries & appointments for Alkapuri Blade & Comb
     ab, ab_barbers, ab_services = created_branches["alkapuri-blade"]
     q1 = QueueEntry(
@@ -243,8 +274,9 @@ def seed_demo_database(db: Session) -> bool:
         branch_id=ab.id,
         service_id=ab_services[2].id,
         preferred_barber_id=ab_barbers[1].id,
-        customer_name="Siddharth Shah",
-        customer_phone="+91 98250 00222",
+        customer_user_id=cust_b.id,
+        customer_name=cust_b.full_name,
+        customer_phone=cust_b.phone,
         entry_type="walk_in",
         status="Arrived",
         position_order=2,
@@ -272,9 +304,10 @@ def seed_demo_database(db: Session) -> bool:
         branch_id=ab.id,
         service_id=ab_services[0].id,
         preferred_barber_id=ab_barbers[0].id,
-        customer_name="Yash Trivedi",
-        customer_phone="+91 98250 00444",
-        customer_email="yash.demo@example.com",
+        customer_user_id=cust_a.id,
+        customer_name=cust_a.full_name,
+        customer_phone=cust_a.phone,
+        customer_email=cust_a.email,
         scheduled_date=today,
         scheduled_time="17:30",
         duration_minutes=ab_services[0].duration_minutes,
@@ -282,6 +315,26 @@ def seed_demo_database(db: Session) -> bool:
         status="Confirmed",
         grace_expires_at=compute_grace_expiry(today, "17:30", ab.grace_period_minutes),
         notes="Regular side part trim",
+    )
+    a_completed = Appointment(
+        ticket_code="KR-4001",
+        branch_id=ab.id,
+        service_id=ab_services[0].id,
+        preferred_barber_id=ab_barbers[1].id,
+        assigned_barber_id=ab_barbers[1].id,
+        customer_user_id=cust_c.id,
+        customer_name=cust_c.full_name,
+        customer_phone=cust_c.phone,
+        customer_email=cust_c.email,
+        scheduled_date=today,
+        scheduled_time="11:00",
+        duration_minutes=ab_services[0].duration_minutes,
+        price_inr=ab_services[0].price_inr,
+        status="Completed",
+        checked_in_at=now_utc - timedelta(hours=3, minutes=5),
+        started_at=now_utc - timedelta(hours=3),
+        completed_at=now_utc - timedelta(hours=2, minutes=35),
+        notes="Completed earlier today",
     )
     a2 = Appointment(
         ticket_code="KR-2002",
@@ -338,8 +391,21 @@ def seed_demo_database(db: Session) -> bool:
         estimated_duration_minutes=ab_services[1].duration_minutes,
         joined_at=now_utc - timedelta(minutes=3),
     )
-    db.add_all([a1, a2, a3, a_pending, q_pending])
+    db.add_all([a1, a_completed, a2, a3, a_pending, q_pending])
     db.flush()
+
+    log_history(
+        db,
+        branch_id=ab.id,
+        ticket_code=a_completed.ticket_code,
+        appointment_id=a_completed.id,
+        event_type="completed",
+        previous_status="In Service",
+        new_status="Completed",
+        actor_role="owner",
+        actor_name="Rohan Patel",
+        details=f"Completed {ab_services[0].name} for {cust_c.full_name}.",
+    )
 
     log_history(
         db,

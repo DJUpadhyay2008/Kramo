@@ -15,7 +15,7 @@ from sqlalchemy import text
 from backend.config import get_settings
 from backend.database import SessionLocal, init_db
 from backend.events import event_bus
-from backend.routers import auth, barber, public
+from backend.routers import auth, barber, customer, public
 from backend.seed import seed_demo_database
 
 settings = get_settings()
@@ -60,6 +60,7 @@ async def prevent_stale_frontend_cache(request: Request, call_next):
 
 app.include_router(public.router)
 app.include_router(auth.router)
+app.include_router(customer.router)
 app.include_router(barber.router)
 
 

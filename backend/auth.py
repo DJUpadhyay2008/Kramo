@@ -91,6 +91,35 @@ def get_current_user(
     return user
 
 
+def get_optional_current_user(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> User | None:
+    token = _extract_token(request, credentials)
+    if not token:
+        return None
+    settings = get_settings()
+    try:
+        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITHM])
+        user_id = int(payload.get("sub", ""))
+    except (jwt.PyJWTError, ValueError, TypeError):
+        return None
+    user = db.get(User, user_id)
+    if not user or not user.is_active:
+        return None
+    return user
+
+
+def require_customer(user: User = Depends(get_current_user)) -> User:
+    if user.role != "customer":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Customer account required.",
+        )
+    return user
+
+
 def require_barber_staff(user: User = Depends(get_current_user)) -> User:
     if user.role not in {"owner", "barber"} or user.business_id is None:
         raise HTTPException(

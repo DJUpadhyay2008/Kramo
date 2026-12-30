@@ -1,6 +1,7 @@
 /* API client wrapper and SSE live subscription helper. */
 
 const TOKEN_KEY = "kramo_access_token";
+const USER_KEY = "kramo_current_user";
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
 
 export function apiUrl(path) {
@@ -22,7 +23,31 @@ export function setToken(token) {
       localStorage.setItem(TOKEN_KEY, token);
     } else {
       localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
     }
+    window.dispatchEvent(new Event("kramo-auth-change"));
+  } catch {
+    // ignore
+  }
+}
+
+export function getStoredUser() {
+  try {
+    const raw = localStorage.getItem(USER_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredUser(user) {
+  try {
+    if (user) {
+      localStorage.setItem(USER_KEY, JSON.stringify(user));
+    } else {
+      localStorage.removeItem(USER_KEY);
+    }
+    window.dispatchEvent(new Event("kramo-auth-change"));
   } catch {
     // ignore
   }

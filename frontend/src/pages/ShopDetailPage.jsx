@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { apiRequest, subscribeEvents } from "../api.js";
+import { apiRequest, getToken, subscribeEvents } from "../api.js";
 import { Icon } from "../components/Icon.jsx";
 import { StatusBadge } from "../components/StatusBadge.jsx";
 import { useToast } from "../components/Toast.jsx";
@@ -49,6 +49,18 @@ export default function ShopDetailPage() {
 
   useEffect(() => {
     let active = true;
+    if (getToken()) {
+      apiRequest("/api/auth/me")
+        .then((me) => {
+          if (!active || !me?.user || me.user.role !== "customer") return;
+          setName((prev) => prev || me.user.full_name || "");
+          setPhone((prev) => prev || me.user.phone || "");
+          if (me.user.email && !me.user.email.endsWith("@phone.kramo.local")) {
+            setEmail((prev) => prev || me.user.email);
+          }
+        })
+        .catch(() => {});
+    }
     Promise.all([apiRequest("/api/meta"), apiRequest(`/api/shops/${encodeURIComponent(slug)}`)])
       .then(([m, s]) => {
         if (!active) return;
