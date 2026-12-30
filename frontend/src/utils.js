@@ -1,13 +1,4 @@
-/* Shared formatting, XSS escaping, toast, modal, and session helpers. */
-
-export function escapeHtml(value) {
-  return String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
+/* Shared formatting and local storage helpers. */
 
 export function formatWaitEstimate(minutes, note = "") {
   if (minutes === null || minutes === undefined) {
@@ -57,50 +48,6 @@ export function formatTimestamp(isoString) {
     });
   } catch {
     return isoString;
-  }
-}
-
-export function statusBadge(status) {
-  const s = String(status || "");
-  const slug = s.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-  return `<span class="badge badge-${escapeHtml(slug)}"><span class="dot"></span>${escapeHtml(s)}</span>`;
-}
-
-export function showToast(message, isError = false) {
-  const root = document.getElementById("toast-root");
-  if (!root) return;
-  const el = document.createElement("div");
-  el.className = `toast ${isError ? "toast-error" : ""}`;
-  el.textContent = message;
-  root.appendChild(el);
-  window.setTimeout(() => {
-    el.remove();
-  }, 4200);
-}
-
-export function openModal(title, bodyHtml, onMount) {
-  const root = document.getElementById("modal-root");
-  if (!root) return;
-  root.innerHTML = `
-    <div class="modal-backdrop" id="active-modal-backdrop" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">
-      <div class="modal-box">
-        <div class="modal-header">
-          <h3>${escapeHtml(title)}</h3>
-          <button type="button" class="btn btn-secondary btn-sm" id="modal-close-btn" aria-label="Close modal">Close</button>
-        </div>
-        <div id="modal-body-slot">${bodyHtml}</div>
-      </div>
-    </div>
-  `;
-  const close = () => {
-    root.innerHTML = "";
-  };
-  document.getElementById("modal-close-btn")?.addEventListener("click", close);
-  document.getElementById("active-modal-backdrop")?.addEventListener("click", (e) => {
-    if (e.target.id === "active-modal-backdrop") close();
-  });
-  if (typeof onMount === "function") {
-    onMount(close);
   }
 }
 

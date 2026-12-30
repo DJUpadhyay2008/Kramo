@@ -19,6 +19,13 @@ __pycache__/
 venv/
 env/
 
+# Node / Vite frontend build artifacts
+node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+
 # OS and editor artifacts
 .DS_Store
 Thumbs.db

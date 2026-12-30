@@ -118,9 +118,11 @@ async def stream_events(channel: str, request: Request):
     )
 
 
-# Mount frontend assets
-frontend_dir = settings.FRONTEND_DIR
-app.mount("/static", StaticFiles(directory=str(frontend_dir)), name="static")
+# Mount built React + Vite PWA assets from frontend/dist
+frontend_dir = settings.FRONTEND_DIR / "dist"
+
+if (frontend_dir / "assets").exists():
+    app.mount("/assets", StaticFiles(directory=str(frontend_dir / "assets")), name="assets")
 
 
 @app.get("/favicon.svg", include_in_schema=False)
@@ -143,6 +145,11 @@ def serve_spa(full_path: str):
     # Return JSON 404 for unknown API paths instead of HTML
     if full_path.startswith("api/"):
         raise HTTPException(status_code=404, detail="API endpoint not found.")
+    # Serve top-level PWA/static files (manifest, sw.js, workbox-*.js, icons) if present
+    if full_path:
+        candidate = (frontend_dir / full_path).resolve()
+        if candidate.is_file() and candidate.is_relative_to(frontend_dir.resolve()):
+            return FileResponse(str(candidate))
     index_path = frontend_dir / "index.html"
     if not index_path.exists():
         raise HTTPException(status_code=500, detail="Frontend build files are missing.")

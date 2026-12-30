@@ -2,26 +2,19 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Kramo Barber Edition | Appointment and Queue Management in Vadodara</title>
   <meta name="description" content="Queue and appointment management for barber shops in Vadodara. Check live wait estimates, book a slot, or manage walk-ins from one screen." />
   <meta name="theme-color" content="#1B4332" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Kramo" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="icon" type="image/x-icon" href="/favicon.ico" />
-  <link rel="shortcut icon" href="/favicon.ico" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=5" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 </head>
 <body>
-  <a href="#main-content" class="skip-link">Skip to main content</a>
-  <div id="app-shell">
-    <header id="site-header" class="site-header"></header>
-    <main id="main-content" class="main-content" tabindex="-1">
-      <div class="container loading-state">Loading Kramo...</div>
-    </main>
-    <footer id="site-footer" class="site-footer"></footer>
-  </div>
-  <div id="toast-root" class="toast-root" aria-live="polite" aria-atomic="true"></div>
-  <div id="modal-root"></div>
-  <script type="module" src="/static/js/app.js?v=5"></script>
+  <div id="root"></div>
+  <script type="module" src="/src/main.jsx"></script>
 </body>
 </html>

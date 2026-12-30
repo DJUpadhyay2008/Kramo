@@ -1,6 +1,12 @@
 /* API client wrapper and SSE live subscription helper. */
 
 const TOKEN_KEY = "kramo_access_token";
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
+
+export function apiUrl(path) {
+  if (/^https?:\/\//.test(path)) return path;
+  return `${API_BASE}${path}`;
+}
 
 export function getToken() {
   try {
@@ -37,10 +43,10 @@ export async function apiRequest(path, options = {}) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(path, {
+  const response = await fetch(apiUrl(path), {
     ...options,
     headers,
-    credentials: "same-origin",
+    credentials: API_BASE ? "omit" : "same-origin",
     body:
       options.body !== undefined && typeof options.body !== "string"
         ? JSON.stringify(options.body)
@@ -102,7 +108,7 @@ export function subscribeEvents(channel, onEvent, onStateChange) {
     };
   }
 
-  const source = new EventSource(`/api/events/${encodeURIComponent(channel)}`);
+  const source = new EventSource(apiUrl(`/api/events/${encodeURIComponent(channel)}`));
   source.onopen = () => {
     stopPolling();
     if (onStateChange) onStateChange(true);
@@ -122,7 +128,6 @@ export function subscribeEvents(channel, onEvent, onStateChange) {
   };
   source.onerror = () => {
     if (onStateChange) onStateChange(false);
-    // Automatic lightweight polling fallback for serverless hosts (e.g. Vercel)
     startPolling();
   };
   return () => {
