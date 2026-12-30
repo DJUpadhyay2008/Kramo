@@ -40,7 +40,7 @@ class Settings:
     )
     PUBLIC_SITE_URL: str = os.getenv("PUBLIC_SITE_URL", "http://localhost:8000").rstrip("/")
     CORS_ORIGINS: list[str] = [
-        origin.strip()
+        origin.strip().rstrip("/")
         for origin in os.getenv(
             "CORS_ORIGINS", "http://localhost:8000,http://127.0.0.1:8000"
         ).split(",")

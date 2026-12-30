@@ -1,28 +1,47 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { apiRequest } from "../api.js";
 import { Icon } from "../components/Icon.jsx";
 import { StatusBadge } from "../components/StatusBadge.jsx";
 import { formatWaitEstimate } from "../utils.js";
 
 export default function HomePage() {
+  const navigate = useNavigate();
   const [snapshot, setSnapshot] = useState(null);
-  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [ticketCode, setTicketCode] = useState("");
 
   useEffect(() => {
-    document.title = "Kramo Barber Edition | Less waiting. More certainty.";
+    document.title = "Kramo | Skip the barber shop wait";
     let active = true;
-    apiRequest("/api/shops/alkapuri-blade")
-      .then((data) => {
-        if (active) setSnapshot(data);
+    apiRequest("/api/shops")
+      .then(async (list) => {
+        if (!active) return;
+        const firstSlug = list?.shops?.[0]?.slug;
+        if (!firstSlug) {
+          setSnapshot(null);
+          return;
+        }
+        const detail = await apiRequest(`/api/shops/${encodeURIComponent(firstSlug)}`);
+        if (active) setSnapshot(detail);
       })
-      .catch((err) => {
-        if (active) setError(err.message);
+      .catch(() => {
+        if (active) setSnapshot(null);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
     };
   }, []);
+
+  const handleQuickTrack = (e) => {
+    e.preventDefault();
+    const cleaned = ticketCode.trim().toUpperCase();
+    if (!cleaned) return;
+    navigate(`/ticket/${encodeURIComponent(cleaned)}`);
+  };
 
   const boardRows = snapshot ? (snapshot.queue.board || []).slice(0, 4) : [];
 
@@ -31,43 +50,83 @@ export default function HomePage() {
       <section className="hero">
         <div className="container hero-grid">
           <div>
-            <p className="eyebrow">Vadodara, Gujarat &middot; Barber Edition</p>
-            <h1>Queue and appointment software for barber shops in Vadodara.</h1>
-            <p className="hero-lead">
-              Customers see live chair availability, estimated waiting time, and open appointment slots before leaving home. Barbers manage walk-ins and bookings from one screen.
+            <p className="eyebrow">
+              <Icon name="mapPin" className="icon-sm" />
+              Vadodara, Gujarat
             </p>
-            <p className="hero-tagline">Less waiting. More certainty.</p>
+            <h1>Skip the wait at your barber shop.</h1>
+            <p className="hero-lead">
+              Check live wait times before you step out. Book a time slot or join the walk-in queue from your phone — and walk in right when it's your turn.
+            </p>
+
             <div className="hero-actions">
               <Link to="/shops" className="btn btn-primary btn-lg">
-                Browse Vadodara shops <Icon name="arrowRight" className="icon-sm" />
+                Find a barber shop <Icon name="arrowRight" className="icon-sm" />
               </Link>
               <Link to="/barber/login" className="btn btn-secondary btn-lg">
-                Open barber dashboard
+                I run a shop
               </Link>
             </div>
-            <p className="hero-meta-note">
-              <Icon name="info" className="icon-sm" />
-              Working product demo using sample Vadodara shop records. Installable as a PWA. No mandatory deposits.
-            </p>
+
+            <form className="hero-quick-track" onSubmit={handleQuickTrack}>
+              <Icon name="ticket" className="icon-sm" />
+              <input
+                type="text"
+                placeholder="Have a ticket code? e.g. KR-1002"
+                aria-label="Enter ticket code to track"
+                value={ticketCode}
+                onChange={(e) => setTicketCode(e.target.value)}
+              />
+              <button type="submit" className="btn btn-dark btn-sm">
+                Track
+              </button>
+            </form>
+
+            <div className="hero-trust-row">
+              <span className="hero-trust-item">
+                <Icon name="check" className="icon-sm" />
+                Live wait times
+              </span>
+              <span className="hero-trust-item">
+                <Icon name="check" className="icon-sm" />
+                No deposit needed
+              </span>
+              <span className="hero-trust-item">
+                <Icon name="check" className="icon-sm" />
+                Easy reschedule
+              </span>
+            </div>
           </div>
 
-          <aside className="preview-panel" aria-label="Live queue preview from sample database">
+          <aside className="preview-panel" aria-label="Live shop queue preview">
             <div className="preview-header">
-              <span className="preview-title">Live queue snapshot</span>
+              <span className="preview-title">
+                {snapshot ? "Live right now" : "Live queue preview"}
+              </span>
               <span className="live-indicator">
-                <span className="live-square" />
-                Live API
+                <span className={`live-square ${snapshot ? "" : "offline"}`} />
+                {snapshot ? "Updating live" : "Ready"}
               </span>
             </div>
             <div className="preview-body">
-              {error ? (
-                <div className="alert alert-error">
-                  <Icon name="alertCircle" className="icon-sm" />
-                  <span>Could not load live queue snapshot: {error}</span>
+              {loading ? (
+                <div className="loading-state" style={{ padding: "28px 0" }}>
+                  Checking open shops...
                 </div>
               ) : !snapshot ? (
-                <div className="loading-state" style={{ padding: "24px 0" }}>
-                  Loading live queue data...
+                <div style={{ textAlign: "center", padding: "18px 8px" }}>
+                  <div className="step-icon-box" style={{ margin: "0 auto 12px" }}>
+                    <Icon name="scissors" />
+                  </div>
+                  <p className="preview-shop-name" style={{ marginBottom: "6px" }}>
+                    Know before you go
+                  </p>
+                  <p style={{ margin: "0 0 18px", fontSize: "0.88rem", color: "var(--ink-secondary)" }}>
+                    As soon as shops open for the day, their live queue counts and wait estimates appear right here.
+                  </p>
+                  <Link to="/shops" className="btn btn-primary btn-sm">
+                    Explore shops
+                  </Link>
                 </div>
               ) : (
                 <>
@@ -75,7 +134,7 @@ export default function HomePage() {
                     <div>
                       <p className="preview-shop-name">{snapshot.name}</p>
                       <p className="preview-shop-area">
-                        {snapshot.area}, {snapshot.city} (Sample shop)
+                        {snapshot.area}, {snapshot.city}
                       </p>
                     </div>
                     <StatusBadge
@@ -89,11 +148,11 @@ export default function HomePage() {
                       <span className="preview-metric-value">{snapshot.queue.waiting_count}</span>
                     </div>
                     <div className="preview-metric">
-                      <span className="preview-metric-label">On duty</span>
+                      <span className="preview-metric-label">Barbers</span>
                       <span className="preview-metric-value">{snapshot.queue.active_barbers_count}</span>
                     </div>
                     <div className="preview-metric">
-                      <span className="preview-metric-label">Next wait</span>
+                      <span className="preview-metric-label">Est. wait</span>
                       <span className="preview-metric-value" style={{ fontSize: "0.96rem" }}>
                         {formatWaitEstimate(
                           snapshot.queue.estimated_wait_minutes,
@@ -106,13 +165,13 @@ export default function HomePage() {
                   <div className="preview-list">
                     {boardRows.length === 0 ? (
                       <div className="preview-row">
-                        <span>No customers currently in the queue.</span>
+                        <span>No wait right now — chairs are open!</span>
                       </div>
                     ) : (
                       boardRows.map((row, i) => (
                         <div className="preview-row" key={i}>
                           <span>
-                            {row.status === "In Service" ? "Chair active" : `Position #${row.position}`}
+                            {row.status === "In Service" ? "In chair now" : `#${row.position} in line`}
                             {" \u00b7 "}
                             <span style={{ color: "var(--ink-muted)" }}>{row.duration_minutes} min</span>
                           </span>
@@ -123,9 +182,9 @@ export default function HomePage() {
                   </div>
 
                   <div className="preview-footer-note">
-                    <span>Wait times are estimates only.</span>
+                    <span>Wait times are estimates.</span>
                     <Link to={`/shops/${snapshot.slug}`} style={{ color: "var(--accent)", fontWeight: 600 }}>
-                      View shop
+                      Book this shop &rarr;
                     </Link>
                   </div>
                 </>
@@ -138,31 +197,30 @@ export default function HomePage() {
       <section className="section section-subtle" id="how-it-works">
         <div className="container">
           <div className="section-header">
-            <h2>How Kramo handles both walk-ins and appointments</h2>
-            <p>
-              Barber shops rarely run on bookings alone. Kramo keeps scheduled slots and walk-in queues inside one ordered queue so waiting times reflect what is actually happening at the chairs.
-            </p>
+            <h2>How it works</h2>
+            <p>Three quick steps — no phone calls, no guessing how long the line is.</p>
           </div>
           <div className="steps-grid">
-            <div className="step-col">
-              <span className="step-num">01</span>
-              <h3>Pick a shop and service</h3>
-              <p>Review open hours, active barbers, service durations, and current queue status before heading out.</p>
+            <div className="step-card">
+              <div className="step-icon-box">
+                <Icon name="search" />
+              </div>
+              <h3>1. Pick a shop &amp; service</h3>
+              <p>See live waiting times, open barbers, and transparent prices before leaving home.</p>
             </div>
-            <div className="step-col">
-              <span className="step-num">02</span>
-              <h3>Request a slot or queue spot</h3>
-              <p>Submit an appointment time or walk-in queue request. Requests stay Pending Approval until the shop admin accepts them.</p>
+            <div className="step-card">
+              <div className="step-icon-box">
+                <Icon name="calendar" />
+              </div>
+              <h3>2. Book or join the queue</h3>
+              <p>Reserve a time slot or request a walk-in spot. You'll get a simple ticket code right away.</p>
             </div>
-            <div className="step-col">
-              <span className="step-num">03</span>
-              <h3>Track your ticket code</h3>
-              <p>Follow your position and estimated wait using your code (for example KR-1002). Wait times are shown as estimates, not guarantees.</p>
-            </div>
-            <div className="step-col">
-              <span className="step-num">04</span>
-              <h3>Check in, reschedule, or cancel</h3>
-              <p>Check in when you reach the shop. If plans change, cancel or reschedule directly so the released slot opens for someone else.</p>
+            <div className="step-card">
+              <div className="step-icon-box">
+                <Icon name="clock" />
+              </div>
+              <h3>3. Walk in on time</h3>
+              <p>Track your place live on your phone. Plans changed? Cancel or reschedule in one tap.</p>
             </div>
           </div>
         </div>
@@ -170,80 +228,28 @@ export default function HomePage() {
 
       <section className="section">
         <div className="container">
-          <div className="section-header">
-            <h2>Two focused workspaces</h2>
-            <p>Built separately for customers checking wait times and shop owners running chairs during busy hours.</p>
-          </div>
           <div className="roles-split">
             <div className="role-column">
               <h3>For customers</h3>
-              <p>Simple web flow on phone or desktop — installable as a PWA with no app store needed.</p>
+              <p>Spend less time sitting in waiting chairs and more time doing your thing.</p>
               <ul className="check-list">
-                <li><Icon name="check" className="icon-sm" /><span>Browse barber shops by area and current status</span></li>
-                <li><Icon name="check" className="icon-sm" /><span>View services, durations, and transparent prices</span></li>
-                <li><Icon name="check" className="icon-sm" /><span>See live queue count and estimated waiting time</span></li>
-                <li><Icon name="check" className="icon-sm" /><span>Book an appointment or join an open walk-in queue</span></li>
-                <li><Icon name="check" className="icon-sm" /><span>Track position, check in, cancel, or reschedule online</span></li>
+                <li><Icon name="check" className="icon-sm" /><span>See live queue counts &amp; wait estimates</span></li>
+                <li><Icon name="check" className="icon-sm" /><span>Clear service durations and prices upfront</span></li>
+                <li><Icon name="check" className="icon-sm" /><span>Book ahead or join as a walk-in</span></li>
+                <li><Icon name="check" className="icon-sm" /><span>Check in, cancel, or reschedule online</span></li>
               </ul>
-              <Link to="/shops" className="btn btn-secondary">Browse shops</Link>
+              <Link to="/shops" className="btn btn-primary">Find a barber shop</Link>
             </div>
             <div className="role-column">
-              <h3>For barbers and shop owners</h3>
-              <p>Authenticated dashboard with tenant-isolated shop controls.</p>
+              <h3>For barber shops</h3>
+              <p>Manage walk-ins, bookings, and chairs calmly from one simple screen.</p>
               <ul className="check-list">
-                <li><Icon name="check" className="icon-sm" /><span>Approve or decline incoming appointment and queue requests</span></li>
-                <li><Icon name="check" className="icon-sm" /><span>View today's appointments and active queue together</span></li>
-                <li><Icon name="check" className="icon-sm" /><span>Add walk-in customers with instant ticket generation</span></li>
-                <li><Icon name="check" className="icon-sm" /><span>Start service, complete service, or skip absent entries</span></li>
-                <li><Icon name="check" className="icon-sm" /><span>Pause and resume the walk-in queue with a reason</span></li>
-                <li><Icon name="check" className="icon-sm" /><span>Update services, durations, barber status, and hours</span></li>
+                <li><Icon name="check" className="icon-sm" /><span>Approve or decline incoming requests in one tap</span></li>
+                <li><Icon name="check" className="icon-sm" /><span>Keep walk-ins and appointments in one queue</span></li>
+                <li><Icon name="check" className="icon-sm" /><span>Pause the queue anytime you need a break</span></li>
+                <li><Icon name="check" className="icon-sm" /><span>Update services, prices, and hours in seconds</span></li>
               </ul>
-              <Link to="/barber/login" className="btn btn-primary">Sign in to dashboard</Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="section section-subtle">
-        <div className="container policy-grid">
-          <div>
-            <p className="eyebrow">No-show policy</p>
-            <h2 style={{ margin: "0 0 12px", fontSize: "1.5rem", letterSpacing: "-0.02em" }}>
-              Fair handling for missed slots
-            </h2>
-            <p style={{ margin: 0, color: "var(--ink-secondary)", fontSize: "0.94rem" }}>
-              Customers sometimes run late or miss a booking unintentionally. Rather than requiring upfront deposits or penalizing users immediately, Kramo relies on clear reminders, flexible rescheduling, and a configurable grace period set by each shop.
-            </p>
-          </div>
-          <div className="policy-points">
-            <div className="policy-point">
-              <h4>Configurable grace period</h4>
-              <p>Each shop sets how long an appointment slot is held after its start time (for example 10 or 15 minutes).</p>
-            </div>
-            <div className="policy-point">
-              <h4>Easy cancel and reschedule</h4>
-              <p>Customers can release or move confirmed appointments from their ticket page before the shop marks them absent.</p>
-            </div>
-            <div className="policy-point">
-              <h4>Automatic slot release</h4>
-              <p>When a booking is cancelled or marked no-show, the slot becomes available again for the next customer immediately.</p>
-            </div>
-            <div className="policy-point">
-              <h4>Audit history</h4>
-              <p>Every transition, skip, cancellation, and slot release is recorded in booking history without assuming intent.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="section">
-        <div className="container">
-          <div className="alert alert-info">
-            <Icon name="shield" className="icon-sm" />
-            <div>
-              <strong>Environment status:</strong> Kramo is built with a React + Vite PWA frontend and a FastAPI backend supporting SQLite (local demo) or Supabase PostgreSQL (production). Before public launch, configure your custom domain and finalize business contact details on the{" "}
-              <Link to="/privacy" style={{ textDecoration: "underline" }}>Privacy Policy</Link> and{" "}
-              <Link to="/terms" style={{ textDecoration: "underline" }}>Terms of Service</Link> pages.
+              <Link to="/barber/login" className="btn btn-secondary">Shop owner sign in</Link>
             </div>
           </div>
         </div>

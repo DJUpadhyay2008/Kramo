@@ -50,12 +50,14 @@ export default function BarberLoginPage() {
   return (
     <div className="auth-wrap">
       <div className="panel">
-        <p className="eyebrow" style={{ marginBottom: "8px" }}>Shop owner portal</p>
-        <h1 style={{ margin: "0 0 8px", fontSize: "1.55rem", letterSpacing: "-0.02em" }}>
-          Sign in to Kramo dashboard
+        <div className="step-icon-box" style={{ marginBottom: "14px" }}>
+          <Icon name="scissors" />
+        </div>
+        <h1 style={{ margin: "0 0 8px", fontSize: "1.55rem", letterSpacing: "-0.025em" }}>
+          Barber &amp; shop owner sign in
         </h1>
-        <p style={{ margin: "0 0 20px", fontSize: "0.9rem", color: "var(--ink-secondary)" }}>
-          Manage today's appointments, live queue, walk-ins, services, and shop hours. Each account is isolated to its own business.
+        <p style={{ margin: "0 0 22px", fontSize: "0.92rem", color: "var(--ink-secondary)" }}>
+          Manage today's queue, bookings, services, and opening hours from one dashboard.
         </p>
 
         {error && (
@@ -74,7 +76,7 @@ export default function BarberLoginPage() {
               className="input"
               autoComplete="username"
               required
-              placeholder="owner@shop.example"
+              placeholder="you@yourshop.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
@@ -97,14 +99,10 @@ export default function BarberLoginPage() {
           </button>
         </form>
 
-        <div className="demo-creds-box">
-          <div style={{ fontWeight: 600, marginBottom: "4px", color: "var(--ink)" }}>
-            Demo accounts (local testing only)
-          </div>
-          <p className="form-hint" style={{ margin: "0 0 10px" }}>
-            Password for all sample accounts:{" "}
-            <code className="mono" style={{ color: "var(--ink)", fontWeight: 600 }}>demo-barber-123</code>.
-            In production, disable demo seeding.
+        <details className="demo-creds-box">
+          <summary>Demo accounts (testing only)</summary>
+          <p className="form-hint" style={{ margin: "8px 0 10px" }}>
+            Password: <code className="mono" style={{ color: "var(--ink)", fontWeight: 600 }}>demo-barber-123</code>
           </p>
           {DEMO_ACCOUNTS.map((acc) => (
             <div className="demo-cred-row" key={acc.email}>
@@ -126,7 +124,7 @@ export default function BarberLoginPage() {
               </button>
             </div>
           ))}
-        </div>
+        </details>
       </div>
     </div>
   );

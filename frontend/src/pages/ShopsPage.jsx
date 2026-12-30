@@ -16,7 +16,7 @@ export default function ShopsPage() {
   const [live, setLive] = useState(false);
 
   useEffect(() => {
-    document.title = "Barber Shops in Vadodara | Kramo";
+    document.title = "Find a Barber Shop | Kramo";
   }, []);
 
   useEffect(() => {
@@ -56,6 +56,7 @@ export default function ShopsPage() {
     );
   }, [loadShops]);
 
+  const hasFilters = area !== "all" || status !== "all" || q.trim() !== "";
   const resetFilters = () => {
     setArea("all");
     setStatus("all");
@@ -72,7 +73,7 @@ export default function ShopsPage() {
             <span>Shops</span>
           </div>
           <h1>Barber shops in Vadodara</h1>
-          <p>Check open chairs, current queue counts, and estimated waiting times before you walk in or book an appointment.</p>
+          <p>See live wait times and open chairs before you walk in or book your slot.</p>
         </div>
       </div>
 
@@ -83,7 +84,7 @@ export default function ShopsPage() {
             <input
               type="search"
               className="input"
-              placeholder="Search by shop name or area..."
+              placeholder="Search shop name or area..."
               aria-label="Search barber shops"
               value={q}
               onChange={(e) => setQ(e.target.value)}
@@ -91,7 +92,7 @@ export default function ShopsPage() {
           </div>
           <select
             className="select"
-            style={{ width: "auto", minWidth: "160px" }}
+            style={{ width: "auto", minWidth: "150px" }}
             aria-label="Filter by area"
             value={area}
             onChange={(e) => setArea(e.target.value)}
@@ -105,13 +106,13 @@ export default function ShopsPage() {
           </select>
           <select
             className="select"
-            style={{ width: "auto", minWidth: "150px" }}
-            aria-label="Filter by queue status"
+            style={{ width: "auto", minWidth: "145px" }}
+            aria-label="Filter by status"
             value={status}
             onChange={(e) => setStatus(e.target.value)}
           >
             <option value="all">All statuses</option>
-            <option value="open">Open queue</option>
+            <option value="open">Open now</option>
             <option value="paused">Queue paused</option>
             <option value="closed">Closed</option>
           </select>
@@ -120,7 +121,7 @@ export default function ShopsPage() {
           </button>
           <span className="live-indicator">
             <span className={`live-square ${live ? "" : "offline"}`} />
-            {live ? "Live updates" : "Manual refresh"}
+            {live ? "Live" : "Connecting"}
           </span>
         </div>
 
@@ -128,17 +129,31 @@ export default function ShopsPage() {
           {error ? (
             <div className="alert alert-error">
               <Icon name="alertCircle" className="icon-sm" />
-              <span>Unable to load barber shops: {error}</span>
+              <div>
+                <strong>Couldn't load shops right now.</strong> {error}{" "}
+                <button type="button" className="btn btn-secondary btn-sm" style={{ marginLeft: "8px" }} onClick={loadShops}>
+                  Try again
+                </button>
+              </div>
             </div>
           ) : shops === null ? (
-            <div className="loading-state">Loading Vadodara barber shops...</div>
+            <div className="loading-state">Finding barber shops...</div>
           ) : shops.length === 0 ? (
             <div className="empty-state">
-              <h3>No matching shops found</h3>
-              <p>Try clearing your search term or selecting a different area or status filter.</p>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={resetFilters}>
-                Reset filters
-              </button>
+              <div className="step-icon-box" style={{ margin: "0 auto 12px" }}>
+                <Icon name="scissors" />
+              </div>
+              <h3>{hasFilters ? "No shops match your search" : "No shops listed yet"}</h3>
+              <p>
+                {hasFilters
+                  ? "Try clearing your search or choosing a different area or status."
+                  : "Check back soon as local barber shops come online."}
+              </p>
+              {hasFilters && (
+                <button type="button" className="btn btn-secondary btn-sm" style={{ marginTop: "12px" }} onClick={resetFilters}>
+                  Clear filters
+                </button>
+              )}
             </div>
           ) : (
             shops.map((shop) => {
@@ -157,7 +172,7 @@ export default function ShopsPage() {
                         <Link to={`/shops/${shop.slug}`}>{shop.name}</Link>
                       </h2>
                       <StatusBadge status={badgeStatus} />
-                      {shop.is_demo && <span className="badge">Sample demo</span>}
+                      {shop.is_demo && <span className="badge">Demo</span>}
                     </div>
                     <p className="shop-address">{shop.address}</p>
                     <div className="shop-meta-line">
@@ -168,10 +183,9 @@ export default function ShopsPage() {
                         <Icon name="scissors" className="icon-sm" /> {shop.services_count} services
                         {shop.starting_price_inr !== null ? ` from ${formatInr(shop.starting_price_inr)}` : ""}
                       </span>
-                      <span>Grace period: {shop.grace_period_minutes} min</span>
                     </div>
                     {shop.queue_paused && shop.pause_reason && (
-                      <p style={{ margin: "8px 0 0", fontSize: "0.82rem", color: "var(--brass)" }}>
+                      <p style={{ margin: "8px 0 0", fontSize: "0.84rem", color: "var(--brass)" }}>
                         {shop.pause_reason}
                       </p>
                     )}
@@ -183,19 +197,19 @@ export default function ShopsPage() {
                       <span className="stat-item-value">{shop.queue.waiting_count}</span>
                     </div>
                     <div>
-                      <span className="stat-item-label">Barbers on</span>
+                      <span className="stat-item-label">Barbers</span>
                       <span className="stat-item-value">{shop.queue.active_barbers_count}</span>
                     </div>
                     <div>
-                      <span className="stat-item-label">Wait estimate</span>
-                      <span className="stat-item-value" style={{ fontSize: "0.9rem" }}>
+                      <span className="stat-item-label">Est. wait</span>
+                      <span className="stat-item-value" style={{ fontSize: "0.92rem" }}>
                         {waitText}
                       </span>
                     </div>
                   </div>
 
-                  <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                    <Link to={`/shops/${shop.slug}`} className="btn btn-primary">
+                  <div>
+                    <Link to={`/shops/${shop.slug}`} className="btn btn-primary btn-full">
                       View &amp; book <Icon name="arrowRight" className="icon-sm" />
                     </Link>
                   </div>

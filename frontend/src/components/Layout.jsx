@@ -39,33 +39,32 @@ export function Layout({ children }) {
       <div id="app-shell">
         <header id="site-header" className="site-header">
           <div className="container header-inner">
-            <Link to="/" className="brand" aria-label="Kramo Barber Edition home">
+            <Link to="/" className="brand" aria-label="Kramo home">
               <span className="brand-mark">K</span>
-              <span>Kramo</span>
-              <span className="brand-edition">Barber Edition</span>
+              <span className="brand-name">Kramo</span>
             </Link>
 
             <nav className="nav-links" aria-label="Primary navigation">
+              <Link to="/" className={isActive("/") ? "active" : ""}>
+                Home
+              </Link>
               <Link to="/shops" className={isActive("/shops") ? "active" : ""}>
-                Shops
+                Find a shop
               </Link>
               <Link to="/ticket" className={isActive("/ticket") ? "active" : ""}>
-                Track ticket
+                My ticket
               </Link>
               <a href="/#how-it-works" onClick={handleHowItWorks}>
                 How it works
               </a>
-              <Link to="/barber" className={isActive("/barber") ? "active" : ""}>
-                For barbers
-              </Link>
             </nav>
 
             <div className="header-actions">
-              <Link to="/barber/login" className="btn btn-secondary btn-sm">
-                Barber sign in
+              <Link to="/barber/login" className="btn btn-ghost btn-sm">
+                For barbers
               </Link>
               <Link to="/shops" className="btn btn-primary btn-sm">
-                Book or join queue
+                Book now
               </Link>
             </div>
 
@@ -82,9 +81,10 @@ export function Layout({ children }) {
 
           <div className={`mobile-nav-panel ${mobileOpen ? "open" : ""}`}>
             <div className="mobile-nav-list">
-              <Link to="/shops">Browse shops</Link>
-              <Link to="/ticket">Track ticket</Link>
-              <Link to="/barber/login">Barber sign in</Link>
+              <Link to="/shops">Find a barber shop</Link>
+              <Link to="/ticket">Track my ticket</Link>
+              <a href="/#how-it-works" onClick={handleHowItWorks}>How it works</a>
+              <Link to="/barber/login">Barber &amp; shop owner login</Link>
               <Link to="/privacy">Privacy Policy</Link>
               <Link to="/terms">Terms of Service</Link>
             </div>
@@ -104,42 +104,42 @@ export function Layout({ children }) {
               <div>
                 <Link to="/" className="brand">
                   <span className="brand-mark">K</span>
-                  <span>Kramo</span>
+                  <span className="brand-name">Kramo</span>
                 </Link>
                 <p className="footer-brand-desc">
-                  Less waiting. More certainty. Appointment and live queue management built for barber shops in Vadodara, Gujarat.
+                  Less waiting. More certainty. Simple appointment booking and live queue tracking for barber shops in Vadodara.
                 </p>
               </div>
 
               <div className="footer-col">
-                <h4>Customer</h4>
+                <h4>Customers</h4>
                 <ul>
                   <li>
                     <Link to="/shops">Browse barber shops</Link>
                   </li>
                   <li>
-                    <Link to="/ticket">Track a ticket</Link>
+                    <Link to="/ticket">Track my ticket</Link>
                   </li>
                   <li>
-                    <Link to="/shops/alkapuri-blade">Sample shop demo</Link>
+                    <a href="/#how-it-works" onClick={handleHowItWorks}>How it works</a>
                   </li>
                 </ul>
               </div>
 
               <div className="footer-col">
-                <h4>Shops</h4>
+                <h4>For shops</h4>
                 <ul>
                   <li>
                     <Link to="/barber/login">Barber sign in</Link>
                   </li>
                   <li>
-                    <Link to="/barber">Owner dashboard</Link>
+                    <Link to="/barber">Shop dashboard</Link>
                   </li>
                 </ul>
               </div>
 
               <div className="footer-col">
-                <h4>Legal</h4>
+                <h4>Support</h4>
                 <ul>
                   <li>
                     <Link to="/privacy">Privacy Policy</Link>
@@ -152,11 +152,30 @@ export function Layout({ children }) {
             </div>
 
             <div className="footer-bottom">
-              <span>&copy; 2026 Kramo &middot; Vadodara, Gujarat, India</span>
-              <span>React + Vite PWA &middot; Connect custom domain before public launch</span>
+              <span>&copy; 2026 Kramo &middot; Vadodara, Gujarat</span>
+              <span>Built for faster, stress-free haircuts</span>
             </div>
           </div>
         </footer>
+
+        <nav className="mobile-bottom-nav" aria-label="Quick navigation">
+          <Link to="/" className={`bottom-nav-item ${isActive("/") ? "active" : ""}`}>
+            <Icon name="home" className="icon-sm" />
+            <span>Home</span>
+          </Link>
+          <Link to="/shops" className={`bottom-nav-item ${isActive("/shops") ? "active" : ""}`}>
+            <Icon name="scissors" className="icon-sm" />
+            <span>Shops</span>
+          </Link>
+          <Link to="/ticket" className={`bottom-nav-item ${isActive("/ticket") ? "active" : ""}`}>
+            <Icon name="ticket" className="icon-sm" />
+            <span>Ticket</span>
+          </Link>
+          <Link to="/barber" className={`bottom-nav-item ${isActive("/barber") ? "active" : ""}`}>
+            <Icon name="user" className="icon-sm" />
+            <span>Barber</span>
+          </Link>
+        </nav>
       </div>
     </>
   );

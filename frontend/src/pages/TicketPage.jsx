@@ -273,6 +273,32 @@ export default function TicketPage() {
           </div>
 
           <div className="ticket-body">
+            {!["Declined", "Cancelled", "No-show"].includes(ticket.status) && (() => {
+              const stageMap = {
+                "Pending Approval": 1,
+                "Confirmed": 2,
+                "Waiting": 2,
+                "Arrived": 2,
+                "In Service": 3,
+                "Completed": 4,
+              };
+              const stage = stageMap[ticket.status] || 1;
+              const steps = ["Requested", "Approved", "In chair", "Done"];
+              return (
+                <div className="ticket-stepper" aria-label="Ticket progress">
+                  {steps.map((label, idx) => {
+                    const num = idx + 1;
+                    const cls = num < stage ? "done" : num === stage ? "current" : "";
+                    return (
+                      <div key={label} className={`ticket-step ${cls}`}>
+                        <span className="ticket-step-bar" />
+                        <span>{label}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
             {ticket.status === "Pending Approval" && (
               <div className="alert alert-warning" style={{ marginBottom: "18px" }}>
                 <Icon name="clock" className="icon-sm" />
