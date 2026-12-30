@@ -75,6 +75,16 @@ export async function renderTicket(container, params, navigate) {
 
           <div class="ticket-body">
             ${
+              ticket.status === "Pending Approval"
+                ? `<div class="alert alert-warning" style="margin-bottom:18px;">${icon("clock", "icon-sm")}<span><strong>Pending admin approval:</strong> Your request has been sent to the shop admin. You will be able to check in once it is approved. This page updates automatically.</span></div>`
+                : ""
+            }
+            ${
+              ticket.status === "Declined"
+                ? `<div class="alert alert-error" style="margin-bottom:18px;">${icon("alertCircle", "icon-sm")}<span><strong>Request declined:</strong> ${escapeHtml(ticket.status_reason || "The shop admin could not accept this request.")} You can choose another time or shop anytime.</span></div>`
+                : ""
+            }
+            ${
               ticket.branch.queue_paused && isActiveQueue
                 ? `<div class="alert alert-warning" style="margin-bottom:18px;">${icon("pause", "icon-sm")}<span><strong>Shop queue paused:</strong> ${escapeHtml(ticket.branch.pause_reason || "Updates will resume shortly.")}</span></div>`
                 : ""
@@ -82,15 +92,17 @@ export async function renderTicket(container, params, navigate) {
 
             <div class="ticket-kpi-strip">
               <div class="ticket-kpi">
-                <span class="ticket-kpi-label">${ticket.kind === "appointment" && !ticket.queue.in_queue ? "Scheduled slot" : "Queue position"}</span>
+                <span class="ticket-kpi-label">${ticket.status === "Pending Approval" ? "Approval status" : ticket.kind === "appointment" && !ticket.queue.in_queue ? "Scheduled slot" : "Queue position"}</span>
                 <span class="ticket-kpi-val">${
-                  ticket.status === "In Service"
-                    ? "In chair"
-                    : ticket.queue.position
-                      ? `#${escapeHtml(ticket.queue.position)}`
-                      : appt
-                        ? escapeHtml(appt.scheduled_time)
-                        : "N/A"
+                  ticket.status === "Pending Approval"
+                    ? "Pending"
+                    : ticket.status === "In Service"
+                      ? "In chair"
+                      : ticket.queue.position
+                        ? `#${escapeHtml(ticket.queue.position)}`
+                        : appt
+                          ? escapeHtml(appt.scheduled_time)
+                          : "N/A"
                 }</span>
               </div>
               <div class="ticket-kpi">
@@ -104,17 +116,19 @@ export async function renderTicket(container, params, navigate) {
               <div class="ticket-kpi">
                 <span class="ticket-kpi-label">Wait estimate</span>
                 <span class="ticket-kpi-val" style="font-size:1.05rem;">${escapeHtml(
-                  ticket.status === "In Service"
-                    ? "Now serving"
-                    : ticket.status === "Completed"
-                      ? "Completed"
-                      : ticket.status === "Cancelled" || ticket.status === "No-show"
-                        ? "Closed"
-                        : ticket.queue.in_queue
-                          ? formatWaitEstimate(ticket.queue.estimated_wait_minutes, ticket.queue.estimate_note)
-                          : appt
-                            ? formatDateLabel(appt.scheduled_date)
-                            : "N/A"
+                  ticket.status === "Pending Approval"
+                    ? "After approval"
+                    : ticket.status === "In Service"
+                      ? "Now serving"
+                      : ticket.status === "Completed"
+                        ? "Completed"
+                        : ticket.status === "Cancelled" || ticket.status === "Declined" || ticket.status === "No-show"
+                          ? "Closed"
+                          : ticket.queue.in_queue
+                            ? formatWaitEstimate(ticket.queue.estimated_wait_minutes, ticket.queue.estimate_note)
+                            : appt
+                              ? formatDateLabel(appt.scheduled_date)
+                              : "N/A"
                 )}</span>
               </div>
             </div>
@@ -398,7 +412,7 @@ function renderLookupView(container, navigate) {
           <button type="submit" class="btn btn-primary">Look up ticket</button>
         </form>
         <p class="form-hint" style="margin:12px 0 0;">
-          Demo sample tickets to try: <a href="/ticket/KR-1002" data-link class="mono" style="color:var(--accent); text-decoration:underline;">KR-1002</a> (walk-in queue), <a href="/ticket/KR-2001" data-link class="mono" style="color:var(--accent); text-decoration:underline;">KR-2001</a> (confirmed appointment).
+          Demo sample tickets to try: <a href="/ticket/KR-1002" data-link class="mono" style="color:var(--accent); text-decoration:underline;">KR-1002</a> (walk-in queue), <a href="/ticket/KR-2001" data-link class="mono" style="color:var(--accent); text-decoration:underline;">KR-2001</a> (confirmed appointment), <a href="/ticket/KR-3001" data-link class="mono" style="color:var(--accent); text-decoration:underline;">KR-3001</a> (pending admin approval).
         </p>
       </section>
 

@@ -36,15 +36,22 @@ export async function renderBarberDashboard(container, _params, navigate) {
 
   const state = {
     slug: me.branches[0].slug,
-    activeTab: "queue", // queue | appointments | barbers | services | settings | history
-    apptFilter: "today", // today | all
+    activeTab: "approvals", // approvals | queue | appointments | barbers | services | settings | history
+    apptFilter: "all", // all | today
     dash: null,
     liveConnected: false,
+    initializedTab: false,
   };
 
   async function loadDashboard() {
     try {
       state.dash = await apiRequest(`/api/barber/shops/${encodeURIComponent(state.slug)}/dashboard`);
+      if (!state.initializedTab) {
+        state.initializedTab = true;
+        if ((state.dash.summary?.pending_approval_count || 0) === 0) {
+          state.activeTab = "queue";
+        }
+      }
       render();
     } catch (err) {
       if (err.status === 401) {
@@ -73,6 +80,7 @@ export async function renderBarberDashboard(container, _params, navigate) {
               <h1 style="margin:0; font-size:1.35rem; letter-spacing:-0.015em;">${escapeHtml(b.name)}</h1>
               ${!b.is_open ? statusBadge("Closed") : b.queue_paused ? statusBadge("Paused") : statusBadge("Open")}
               ${b.is_demo ? '<span class="badge">Demo shop</span>' : ""}
+              <span class="badge">${escapeHtml(d.data_source === "live_supabase_postgres" ? "Supabase DB" : d.data_source === "live_postgres" ? "PostgreSQL" : "Local SQLite")}</span>
             </div>
             <div style="font-size:0.82rem; color:var(--ink-muted); margin-top:4px; display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
               <span>Signed in as ${escapeHtml(me.user.full_name)} (${escapeHtml(me.user.role)})</span>
@@ -105,7 +113,47 @@ export async function renderBarberDashboard(container, _params, navigate) {
             : ""
         }
 
+        ${
+          d.pending_approvals && d.pending_approvals.length > 0
+            ? `<section class="panel" style="margin-top:18px; margin-bottom:0; border-color:var(--brass-border); background:var(--brass-soft);" aria-label="Pending admin approval requests">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    ${icon("clock", "icon-sm")}
+                    <strong style="font-size:0.95rem; color:#5a3918;">${escapeHtml(d.pending_approvals.length)} pending request${d.pending_approvals.length === 1 ? "" : "s"} waiting for your decision</strong>
+                  </div>
+                  ${state.activeTab !== "approvals" ? '<button type="button" class="btn btn-secondary btn-sm" id="btn-jump-approvals">Open Approvals tab</button>' : ""}
+                </div>
+                <div style="display:flex; flex-direction:column; gap:8px;">
+                  ${d.pending_approvals
+                    .slice(0, 5)
+                    .map(
+                      (item) => `
+                      <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:var(--surface); border:1px solid var(--brass-border); border-radius:3px; padding:10px 12px;">
+                        <div style="font-size:0.86rem;">
+                          <span class="mono" style="font-weight:700;">${escapeHtml(item.ticket_code)}</span>
+                          &middot; <strong>${escapeHtml(item.customer_name)}</strong>
+                          &middot; ${escapeHtml(item.kind === "appointment" ? `Appointment (${item.scheduled_date} at ${item.scheduled_time} IST)` : "Walk-in queue")}
+                          &middot; <span style="color:var(--ink-secondary);">${escapeHtml(item.service_name)} (${escapeHtml(item.duration_minutes)} min)</span>
+                        </div>
+                        <div style="display:flex; gap:8px; flex-shrink:0;">
+                          <button type="button" class="btn btn-primary btn-sm" data-app-kind="${escapeHtml(item.kind)}" data-app-id="${escapeHtml(item.id)}" data-app-code="${escapeHtml(item.ticket_code)}" ${d.can_approve ? "" : "disabled"}>Accept</button>
+                          <button type="button" class="btn btn-danger btn-sm" data-dec-kind="${escapeHtml(item.kind)}" data-dec-id="${escapeHtml(item.id)}" data-dec-code="${escapeHtml(item.ticket_code)}" ${d.can_approve ? "" : "disabled"}>Decline</button>
+                        </div>
+                      </div>
+                    `
+                    )
+                    .join("")}
+                </div>
+              </section>`
+            : ""
+        }
+
         <div class="dash-metric-rail">
+          <div class="dash-metric">
+            <div class="dash-metric-label">Pending approval</div>
+            <div class="dash-metric-num">${escapeHtml(s.pending_approval_count)}</div>
+            <div class="dash-metric-sub">Awaiting admin review</div>
+          </div>
           <div class="dash-metric">
             <div class="dash-metric-label">Waiting in queue</div>
             <div class="dash-metric-num">${escapeHtml(s.waiting_count)}</div>
@@ -130,6 +178,7 @@ export async function renderBarberDashboard(container, _params, navigate) {
 
         <div class="tabs" role="tablist">
           ${[
+            ["approvals", `Approvals (${s.pending_approval_count})`],
             ["queue", `Live queue (${d.queue.length})`],
             ["appointments", `Appointments (${d.appointments.length})`],
             ["barbers", "Barbers"],
@@ -157,12 +206,86 @@ export async function renderBarberDashboard(container, _params, navigate) {
   }
 
   function renderTabContent(d) {
+    if (state.activeTab === "approvals") return renderApprovalsTab(d);
     if (state.activeTab === "queue") return renderQueueTab(d);
     if (state.activeTab === "appointments") return renderAppointmentsTab(d);
     if (state.activeTab === "barbers") return renderBarbersTab(d);
     if (state.activeTab === "services") return renderServicesTab(d);
     if (state.activeTab === "settings") return renderSettingsTab(d);
     return renderHistoryTab(d);
+  }
+
+  function renderApprovalsTab(d) {
+    const items = d.pending_approvals || [];
+    if (items.length === 0) {
+      return `
+        <div class="empty-state">
+          <h3>No pending requests</h3>
+          <p>All customer appointment requests and walk-in queue requests have been reviewed.</p>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="panel" style="padding:0; overflow:hidden;">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Ticket</th>
+                <th>Type</th>
+                <th>Customer</th>
+                <th>Service</th>
+                <th>Requested slot / time</th>
+                <th>Barber</th>
+                <th>Notes</th>
+                <th>Decision</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${items
+                .map(
+                  (item) => `
+                  <tr>
+                    <td class="mono" style="font-weight:600;">${escapeHtml(item.ticket_code)}</td>
+                    <td>${item.kind === "appointment" ? "Appointment" : "Walk-in queue"}</td>
+                    <td>
+                      <div style="font-weight:500;">${escapeHtml(item.customer_name)}</div>
+                      <div class="mono" style="font-size:0.75rem; color:var(--ink-muted);">${escapeHtml(item.customer_phone_masked)}</div>
+                    </td>
+                    <td>
+                      <div>${escapeHtml(item.service_name)}</div>
+                      <div style="font-size:0.75rem; color:var(--ink-muted);">${escapeHtml(item.duration_minutes)} min${item.price_inr !== null ? ` &middot; ${escapeHtml(formatInr(item.price_inr))}` : ""}</div>
+                    </td>
+                    <td class="mono" style="font-size:0.8rem;">
+                      ${
+                        item.kind === "appointment"
+                          ? `<div>${escapeHtml(item.scheduled_date)}</div><div style="font-weight:700;">${escapeHtml(item.scheduled_time)} IST</div>`
+                          : `<div>${escapeHtml(formatTimestamp(item.requested_at))}</div><div style="color:var(--ink-muted);">Live queue</div>`
+                      }
+                    </td>
+                    <td>${escapeHtml(item.preferred_barber_name)}</td>
+                    <td style="font-size:0.8rem; color:var(--ink-secondary); max-width:180px;">${escapeHtml(item.notes || "-")}</td>
+                    <td>
+                      <div class="table-actions">
+                        <button type="button" class="btn btn-primary btn-sm" data-app-kind="${escapeHtml(item.kind)}" data-app-id="${escapeHtml(item.id)}" data-app-code="${escapeHtml(item.ticket_code)}" ${d.can_approve ? "" : "disabled"}>Accept</button>
+                        <button type="button" class="btn btn-danger btn-sm" data-dec-kind="${escapeHtml(item.kind)}" data-dec-id="${escapeHtml(item.id)}" data-dec-code="${escapeHtml(item.ticket_code)}" ${d.can_approve ? "" : "disabled"}>Decline</button>
+                      </div>
+                    </td>
+                  </tr>
+                `
+                )
+                .join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      ${
+        !d.can_approve
+          ? '<p class="form-hint" style="margin-top:10px;">Only the shop owner/admin account can approve or decline customer requests.</p>'
+          : ""
+      }
+    `;
   }
 
   function renderQueueTab(d) {
@@ -233,8 +356,8 @@ export async function renderBarberDashboard(container, _params, navigate) {
     const filtered = state.apptFilter === "today" ? d.appointments.filter((a) => a.is_today) : d.appointments;
     return `
       <div style="display:flex; gap:8px; margin-bottom:14px; align-items:center;">
-        <button type="button" class="btn btn-sm ${state.apptFilter === "today" ? "btn-dark" : "btn-secondary"}" id="filter-appt-today">Today (${escapeHtml(d.today_ist)})</button>
         <button type="button" class="btn btn-sm ${state.apptFilter === "all" ? "btn-dark" : "btn-secondary"}" id="filter-appt-all">All appointments (${d.appointments.length})</button>
+        <button type="button" class="btn btn-sm ${state.apptFilter === "today" ? "btn-dark" : "btn-secondary"}" id="filter-appt-today">Today (${escapeHtml(d.today_ist)})</button>
       </div>
       ${
         filtered.length === 0
@@ -276,6 +399,8 @@ export async function renderBarberDashboard(container, _params, navigate) {
                       <td>${statusBadge(a.status)}</td>
                       <td>
                         <div class="table-actions">
+                          ${a.status === "Pending Approval" ? `<button type="button" class="btn btn-primary btn-sm" data-app-kind="appointment" data-app-id="${a.id}" data-app-code="${escapeHtml(a.ticket_code)}" ${d.can_approve ? "" : "disabled"}>Accept</button>` : ""}
+                          ${a.status === "Pending Approval" ? `<button type="button" class="btn btn-danger btn-sm" data-dec-kind="appointment" data-dec-id="${a.id}" data-dec-code="${escapeHtml(a.ticket_code)}" ${d.can_approve ? "" : "disabled"}>Decline</button>` : ""}
                           ${a.status === "Confirmed" ? `<button type="button" class="btn btn-secondary btn-sm" data-a-status="Arrived" data-a-id="${a.id}">Check in</button>` : ""}
                           ${a.status === "Confirmed" || a.status === "Arrived" ? `<button type="button" class="btn btn-primary btn-sm" data-a-status="In Service" data-a-id="${a.id}">Start</button>` : ""}
                           ${a.status === "In Service" ? `<button type="button" class="btn btn-primary btn-sm" data-a-status="Completed" data-a-id="${a.id}">Complete</button>` : ""}
@@ -635,6 +760,74 @@ export async function renderBarberDashboard(container, _params, navigate) {
       });
     });
 
+    document.getElementById("btn-jump-approvals")?.addEventListener("click", () => {
+      state.activeTab = "approvals";
+      render();
+    });
+
+    container.querySelectorAll("[data-app-kind]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const kind = btn.dataset.appKind;
+        const id = btn.dataset.appId;
+        const code = btn.dataset.appCode;
+        btn.disabled = true;
+        const path = kind === "appointment"
+          ? `/api/barber/shops/${encodeURIComponent(state.slug)}/appointments/${id}/approve`
+          : `/api/barber/shops/${encodeURIComponent(state.slug)}/queue/${id}/approve`;
+        try {
+          await apiRequest(path, { method: "POST" });
+          showToast(kind === "appointment" ? `Accepted appointment ${code}.` : `Accepted queue request ${code}.`);
+          await loadDashboard();
+        } catch (err) {
+          showToast(err.message, true);
+          btn.disabled = false;
+        }
+      });
+    });
+
+    container.querySelectorAll("[data-dec-kind]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const kind = btn.dataset.decKind;
+        const id = btn.dataset.decId;
+        const code = btn.dataset.decCode;
+        openModal(
+          `Decline request ${code}`,
+          `
+            <p style="margin-top:0; font-size:0.88rem; color:var(--ink-secondary);">
+              ${kind === "appointment" ? "Declining releases this appointment slot immediately so another customer can request it." : "This customer will not be added to the live queue."}
+            </p>
+            <div class="form-group">
+              <label class="form-label" for="decline-reason-input">Reason (shown to customer)</label>
+              <input type="text" id="decline-reason-input" class="input" maxlength="240" value="No barber available at the requested time" />
+            </div>
+            <div style="display:flex; gap:10px; justify-content:flex-end;">
+              <button type="button" class="btn btn-secondary" id="decline-cancel-btn">Cancel</button>
+              <button type="button" class="btn btn-danger" id="decline-confirm-btn">Decline request</button>
+            </div>
+          `,
+          (close) => {
+            document.getElementById("decline-cancel-btn")?.addEventListener("click", close);
+            document.getElementById("decline-confirm-btn")?.addEventListener("click", async (ev) => {
+              ev.target.disabled = true;
+              const reason = document.getElementById("decline-reason-input").value.trim() || "Request declined by shop admin";
+              const path = kind === "appointment"
+                ? `/api/barber/shops/${encodeURIComponent(state.slug)}/appointments/${id}/decline`
+                : `/api/barber/shops/${encodeURIComponent(state.slug)}/queue/${id}/decline`;
+              try {
+                await apiRequest(path, { method: "POST", body: { reason } });
+                close();
+                showToast(`Declined request ${code}.`);
+                await loadDashboard();
+              } catch (err) {
+                showToast(err.message, true);
+                ev.target.disabled = false;
+              }
+            });
+          }
+        );
+      });
+    });
+
     document.getElementById("btn-add-walkin")?.addEventListener("click", () => openWalkInModal(d));
     document.getElementById("empty-add-walkin")?.addEventListener("click", () => openWalkInModal(d));
 
@@ -942,7 +1135,12 @@ export async function renderBarberDashboard(container, _params, navigate) {
 
   const unsubscribe = subscribeEvents(
     `branch:${state.slug}`,
-    () => {
+    (evt) => {
+      if (evt?.type === "appointment_requested" || evt?.type === "queue_requested") {
+        const code = evt.payload?.ticket_code || "";
+        const label = evt.type === "appointment_requested" ? "appointment" : "walk-in queue";
+        showToast(`New ${label} request ${code}. Accept or decline in the Approvals panel.`);
+      }
       // Avoid overwriting an open modal or active text input
       if (!document.getElementById("active-modal-backdrop") && state.activeTab !== "settings") {
         loadDashboard();

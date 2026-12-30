@@ -353,6 +353,7 @@ textarea:focus-visible {
 }
 
 .badge-arrived,
+.badge-pending-approval,
 .badge-paused,
 .badge-busy {
   background: var(--brass-soft);
@@ -367,6 +368,7 @@ textarea:focus-visible {
 }
 
 .badge-cancelled,
+.badge-declined,
 .badge-no-show,
 .badge-closed {
   background: var(--danger-soft);
@@ -1254,7 +1256,7 @@ textarea:focus-visible {
 
 .dash-metric-rail {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -1543,13 +1545,16 @@ textarea:focus-visible {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .dash-metric:nth-child(2) {
+  .dash-metric {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .dash-metric:nth-child(even) {
     border-right: none;
   }
 
-  .dash-metric:nth-child(1),
-  .dash-metric:nth-child(2) {
-    border-bottom: 1px solid var(--border);
+  .dash-metric:last-child {
+    border-bottom: none;
   }
 
   .footer-grid {

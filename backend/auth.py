@@ -100,6 +100,16 @@ def require_barber_staff(user: User = Depends(get_current_user)) -> User:
     return user
 
 
+def require_shop_admin(user: User = Depends(get_current_user)) -> User:
+    """Require shop owner/admin privileges for approving or declining customer requests."""
+    if user.role != "owner" or user.business_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Shop admin approval access required.",
+        )
+    return user
+
+
 def assert_branch_access(user: User, branch: Branch) -> None:
     """Enforce strict tenant isolation so shops only access their own data."""
     if user.business_id != branch.business_id:

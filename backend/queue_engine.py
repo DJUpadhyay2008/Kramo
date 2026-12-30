@@ -22,10 +22,12 @@ from backend.models import (
 )
 
 IST = ZoneInfo("Asia/Kolkata")
+PENDING_STATUS = "Pending Approval"
 ACTIVE_QUEUE_STATUSES = ("Waiting", "Arrived", "In Service")
 WAITING_QUEUE_STATUSES = ("Waiting", "Arrived")
-ACTIVE_APPT_STATUSES = ("Confirmed", "Arrived", "In Service")
-RELEASED_APPT_STATUSES = ("Cancelled", "No-show")
+DUPLICATE_QUEUE_STATUSES = ("Pending Approval", "Waiting", "Arrived", "In Service")
+ACTIVE_APPT_STATUSES = ("Pending Approval", "Confirmed", "Arrived", "In Service")
+RELEASED_APPT_STATUSES = ("Cancelled", "Declined", "No-show")
 CODE_ALPHABET = string.digits
 
 
@@ -106,10 +108,13 @@ def log_notification(
     message: str,
     channel: str = "in_app_demo",
 ) -> Notification:
-    recipient = phone_or_email if "@" in phone_or_email else mask_phone(phone_or_email)
-    if "@" in phone_or_email:
+    if phone_or_email == "shop-admin":
+        recipient = "Shop Admin"
+    elif "@" in phone_or_email:
         local, _, domain = phone_or_email.partition("@")
         recipient = f"{local[:2]}***@{domain}" if len(local) > 2 else f"***@{domain}"
+    else:
+        recipient = mask_phone(phone_or_email)
     notif = Notification(
         branch_id=branch_id,
         ticket_code=ticket_code,
@@ -428,13 +433,13 @@ def compute_grace_expiry(scheduled_date_str: str, scheduled_time_str: str, grace
 
 
 def has_duplicate_active_entry(db: Session, branch_id: int, raw_phone: str) -> str | None:
-    """Prevent duplicate active bookings/queue entries for the same phone number at a shop."""
+    """Prevent duplicate active or pending queue requests for the same phone number at a shop."""
     target = phone_digits(raw_phone)
-    # Check active queue entries
+    # Check active and pending queue entries
     active_q = db.scalars(
         select(QueueEntry).where(
             QueueEntry.branch_id == branch_id,
-            QueueEntry.status.in_(ACTIVE_QUEUE_STATUSES),
+            QueueEntry.status.in_(DUPLICATE_QUEUE_STATUSES),
         )
     ).all()
     for row in active_q:

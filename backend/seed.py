@@ -310,8 +310,77 @@ def seed_demo_database(db: Session) -> bool:
         status="Confirmed",
         grace_expires_at=compute_grace_expiry(tomorrow, "11:00", ab.grace_period_minutes),
     )
-    db.add_all([a1, a2, a3])
+    a_pending = Appointment(
+        ticket_code="KR-3001",
+        branch_id=ab.id,
+        service_id=ab_services[2].id,
+        preferred_barber_id=ab_barbers[1].id,
+        customer_name="Harsh Modi",
+        customer_phone="+91 98250 01212",
+        customer_email="harsh.demo@example.com",
+        scheduled_date=tomorrow,
+        scheduled_time="15:00",
+        duration_minutes=ab_services[2].duration_minutes,
+        price_inr=ab_services[2].price_inr,
+        status="Pending Approval",
+        grace_expires_at=compute_grace_expiry(tomorrow, "15:00", ab.grace_period_minutes),
+        notes="Prefer short fade on sides",
+    )
+    q_pending = QueueEntry(
+        ticket_code="KR-3002",
+        branch_id=ab.id,
+        service_id=ab_services[1].id,
+        customer_name="Chirag Rathod",
+        customer_phone="+91 98250 01313",
+        entry_type="walk_in",
+        status="Pending Approval",
+        position_order=99,
+        estimated_duration_minutes=ab_services[1].duration_minutes,
+        joined_at=now_utc - timedelta(minutes=3),
+    )
+    db.add_all([a1, a2, a3, a_pending, q_pending])
     db.flush()
+
+    log_history(
+        db,
+        branch_id=ab.id,
+        ticket_code=a_pending.ticket_code,
+        appointment_id=a_pending.id,
+        event_type="requested",
+        previous_status="",
+        new_status="Pending Approval",
+        actor_role="customer",
+        actor_name=a_pending.customer_name,
+        details=f"Requested {ab_services[2].name} for {tomorrow} at 15:00. Pending shop admin approval.",
+    )
+    log_history(
+        db,
+        branch_id=ab.id,
+        ticket_code=q_pending.ticket_code,
+        queue_entry_id=q_pending.id,
+        event_type="walk_in_requested",
+        previous_status="",
+        new_status="Pending Approval",
+        actor_role="customer",
+        actor_name=q_pending.customer_name,
+        details="Requested walk-in queue slot. Pending shop admin approval.",
+    )
+    log_notification(
+        db,
+        branch_id=ab.id,
+        ticket_code=a_pending.ticket_code,
+        phone_or_email="shop-admin",
+        channel="admin_inbox",
+        message=f"Approval needed: {a_pending.customer_name} requested {ab_services[2].name} ({a_pending.ticket_code}) on {tomorrow} at 15:00.",
+    )
+    log_notification(
+        db,
+        branch_id=ab.id,
+        ticket_code=q_pending.ticket_code,
+        phone_or_email="shop-admin",
+        channel="admin_inbox",
+        message=f"Approval needed: {q_pending.customer_name} requested walk-in queue ({q_pending.ticket_code}).",
+    )
 
     log_history(
         db,

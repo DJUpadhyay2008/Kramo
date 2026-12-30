@@ -48,6 +48,16 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+@app.middleware("http")
+async def prevent_stale_frontend_cache(request: Request, call_next):
+    response = await call_next(request)
+    if settings.APP_ENV != "production":
+        p = request.url.path
+        if p == "/" or p.startswith("/static/") or not p.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store, max-age=0"
+    return response
+
 app.include_router(public.router)
 app.include_router(auth.router)
 app.include_router(barber.router)

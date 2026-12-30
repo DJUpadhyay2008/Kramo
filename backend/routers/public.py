@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from backend.config import get_settings
@@ -22,6 +22,7 @@ from backend.models import (
 from backend.queue_engine import (
     ACTIVE_APPT_STATUSES,
     ACTIVE_QUEUE_STATUSES,
+    PENDING_STATUS,
     calculate_queue_snapshot,
     compute_available_slots,
     compute_grace_expiry,
@@ -138,13 +139,19 @@ def _serialize_ticket(db: Session, ticket_code: str) -> dict:
         created_at = appointment.created_at
 
     can_check_in = current_status in {"Waiting", "Confirmed"} and branch.is_open
-    can_cancel = current_status in {"Waiting", "Confirmed", "Arrived"}
-    can_reschedule = appointment is not None and appointment.status in {"Confirmed"}
+    can_cancel = current_status in {PENDING_STATUS, "Waiting", "Confirmed", "Arrived"}
+    can_reschedule = appointment is not None and appointment.status in {PENDING_STATUS, "Confirmed"}
+
+    decline_or_cancel_reason = ""
+    if appointment and appointment.status in {"Cancelled", "Declined", "No-show"}:
+        decline_or_cancel_reason = appointment.cancel_reason or ""
 
     return {
         "ticket_code": code,
         "kind": ticket_kind,
         "status": current_status,
+        "requires_approval": current_status == PENDING_STATUS,
+        "status_reason": decline_or_cancel_reason,
         "customer_name": customer_name,
         "customer_phone_masked": phone_masked,
         "service": {
@@ -180,6 +187,7 @@ def _serialize_ticket(db: Session, ticket_code: str) -> dict:
         ),
         "queue": {
             "in_queue": queue_entry is not None and queue_entry.status in ACTIVE_QUEUE_STATUSES,
+            "pending_approval": queue_entry is not None and queue_entry.status == PENDING_STATUS,
             "position": entry_est["position"] if entry_est else None,
             "customers_ahead": entry_est["customers_ahead"] if entry_est else None,
             "estimated_wait_minutes": (
@@ -188,9 +196,13 @@ def _serialize_ticket(db: Session, ticket_code: str) -> dict:
             ),
             "is_estimate": True,
             "estimate_note": (
-                branch.pause_reason or "Queue is temporarily paused"
-                if branch.queue_paused and queue_entry and queue_entry.status in {"Waiting", "Arrived"}
-                else snap["estimate_note"]
+                "Waiting for shop admin approval before joining the live queue"
+                if queue_entry and queue_entry.status == PENDING_STATUS
+                else (
+                    branch.pause_reason or "Queue is temporarily paused"
+                    if branch.queue_paused and queue_entry and queue_entry.status in {"Waiting", "Arrived"}
+                    else snap["estimate_note"]
+                )
             ),
         },
         "actions": {
@@ -302,6 +314,19 @@ def get_shop_detail(slug: str, db: Session = Depends(get_db)):
             }
         )
 
+    pending_q_count = db.scalar(
+        select(func.count(QueueEntry.id)).where(
+            QueueEntry.branch_id == branch.id,
+            QueueEntry.status == PENDING_STATUS,
+        )
+    ) or 0
+    pending_a_count = db.scalar(
+        select(func.count(Appointment.id)).where(
+            Appointment.branch_id == branch.id,
+            Appointment.status == PENDING_STATUS,
+        )
+    ) or 0
+
     return {
         "id": branch.id,
         "slug": branch.slug,
@@ -319,6 +344,8 @@ def get_shop_detail(slug: str, db: Session = Depends(get_db)):
         "grace_period_minutes": branch.grace_period_minutes,
         "default_slot_interval_minutes": branch.default_slot_interval_minutes,
         "is_demo": branch.is_demo,
+        "requires_admin_approval": True,
+        "pending_approval_count": pending_q_count + pending_a_count,
         "services": [
             {
                 "id": s.id,
@@ -451,7 +478,7 @@ def create_appointment(
         scheduled_time=payload.scheduled_time,
         duration_minutes=service.duration_minutes,
         price_inr=service.price_inr,
-        status="Confirmed",
+        status=PENDING_STATUS,
         grace_expires_at=grace_at,
         notes=payload.notes,
         deposit_amount_inr=0,
@@ -464,23 +491,35 @@ def create_appointment(
         branch_id=branch.id,
         ticket_code=code,
         appointment_id=appt.id,
-        event_type="booked",
+        event_type="requested",
         previous_status="",
-        new_status="Confirmed",
+        new_status=PENDING_STATUS,
         actor_role="customer",
         actor_name=payload.customer_name,
-        details=f"Booked {service.name} for {payload.scheduled_date} at {payload.scheduled_time}. No deposit required.",
+        details=f"Requested {service.name} for {payload.scheduled_date} at {payload.scheduled_time}. Pending shop admin approval.",
     )
     log_notification(
         db,
         branch_id=branch.id,
         ticket_code=code,
         phone_or_email=payload.customer_email or payload.customer_phone,
-        message=f"Booking confirmed ({code}) at {branch.name} on {payload.scheduled_date} at {payload.scheduled_time}. Grace period: {branch.grace_period_minutes} minutes.",
+        message=f"Request received ({code}) at {branch.name} on {payload.scheduled_date} at {payload.scheduled_time}. Waiting for shop admin approval.",
+    )
+    log_notification(
+        db,
+        branch_id=branch.id,
+        ticket_code=code,
+        phone_or_email="shop-admin",
+        channel="admin_inbox",
+        message=f"Approval needed: {payload.customer_name} requested {service.name} ({code}) on {payload.scheduled_date} at {payload.scheduled_time}.",
     )
     db.commit()
 
-    event_bus.publish(f"branch:{branch.slug}", "appointment_created", {"ticket_code": code})
+    event_bus.publish(
+        f"branch:{branch.slug}",
+        "appointment_requested",
+        {"ticket_code": code, "customer_name": payload.customer_name, "service": service.name},
+    )
     return _serialize_ticket(db, code)
 
 
@@ -536,7 +575,7 @@ def join_walkin_queue(
         customer_name=payload.customer_name,
         customer_phone=payload.customer_phone,
         entry_type="walk_in",
-        status="Waiting",
+        status=PENDING_STATUS,
         position_order=next_position_order(db, branch.id),
         estimated_duration_minutes=service.duration_minutes,
     )
@@ -548,23 +587,35 @@ def join_walkin_queue(
         branch_id=branch.id,
         ticket_code=code,
         queue_entry_id=entry.id,
-        event_type="walk_in_joined",
+        event_type="walk_in_requested",
         previous_status="",
-        new_status="Waiting",
+        new_status=PENDING_STATUS,
         actor_role="customer",
         actor_name=payload.customer_name,
-        details=f"Joined live queue for {service.name} ({service.duration_minutes} min).",
+        details=f"Requested walk-in queue slot for {service.name} ({service.duration_minutes} min). Pending shop admin approval.",
     )
     log_notification(
         db,
         branch_id=branch.id,
         ticket_code=code,
         phone_or_email=payload.customer_phone,
-        message=f"Queue ticket {code} issued for {branch.name}. Check live status anytime with your ticket code.",
+        message=f"Queue request {code} received for {branch.name}. Waiting for shop admin approval.",
+    )
+    log_notification(
+        db,
+        branch_id=branch.id,
+        ticket_code=code,
+        phone_or_email="shop-admin",
+        channel="admin_inbox",
+        message=f"Approval needed: {payload.customer_name} requested walk-in queue for {service.name} ({code}).",
     )
     db.commit()
 
-    event_bus.publish(f"branch:{branch.slug}", "queue_joined", {"ticket_code": code})
+    event_bus.publish(
+        f"branch:{branch.slug}",
+        "queue_requested",
+        {"ticket_code": code, "customer_name": payload.customer_name, "service": service.name},
+    )
     return _serialize_ticket(db, code)
 
 
@@ -675,7 +726,7 @@ def cancel_ticket(
     now = utcnow()
     reason = payload.reason.strip() or "Cancelled by customer"
 
-    if queue_entry and queue_entry.status not in {"Waiting", "Confirmed", "Arrived"}:
+    if queue_entry and queue_entry.status not in {PENDING_STATUS, "Waiting", "Confirmed", "Arrived"}:
         raise HTTPException(
             status_code=409,
             detail=f"Ticket cannot be cancelled from status '{queue_entry.status}'.",
@@ -746,7 +797,7 @@ def reschedule_ticket(
             status_code=404,
             detail="Only booked appointments can be rescheduled. Walk-in tickets can be cancelled instead.",
         )
-    if appointment.status != "Confirmed":
+    if appointment.status not in {PENDING_STATUS, "Confirmed"}:
         raise HTTPException(
             status_code=409,
             detail=f"Cannot reschedule an appointment in status '{appointment.status}'.",
@@ -795,6 +846,7 @@ def reschedule_ticket(
         )
 
     old_slot = f"{appointment.scheduled_date} {appointment.scheduled_time}"
+    prev_status = appointment.status
     appointment.scheduled_date = payload.scheduled_date
     appointment.scheduled_time = payload.scheduled_time
     appointment.preferred_barber_id = preferred_barber_id
@@ -808,8 +860,8 @@ def reschedule_ticket(
         ticket_code=code,
         appointment_id=appointment.id,
         event_type="rescheduled",
-        previous_status="Confirmed",
-        new_status="Confirmed",
+        previous_status=prev_status,
+        new_status=prev_status,
         actor_role="customer",
         actor_name=appointment.customer_name,
         details=f"Rescheduled from {old_slot} to {payload.scheduled_date} {payload.scheduled_time}. Previous slot released.",
@@ -824,5 +876,5 @@ def reschedule_ticket(
     db.commit()
 
     event_bus.publish(f"branch:{branch.slug}", "appointment_rescheduled", {"ticket_code": code})
-    event_bus.publish(f"ticket:{code}", "updated", {"status": "Confirmed"})
+    event_bus.publish(f"ticket:{code}", "updated", {"status": prev_status})
     return _serialize_ticket(db, code)

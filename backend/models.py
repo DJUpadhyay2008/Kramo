@@ -152,8 +152,8 @@ class Appointment(Base):
     duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
     price_inr: Mapped[int] = mapped_column(Integer, nullable=False)
 
-    # Waiting | Confirmed | Arrived | In Service | Completed | Cancelled | No-show
-    status: Mapped[str] = mapped_column(String(32), default="Confirmed", nullable=False, index=True)
+    # Pending Approval | Waiting | Confirmed | Arrived | In Service | Completed | Cancelled | Declined | No-show
+    status: Mapped[str] = mapped_column(String(32), default="Pending Approval", nullable=False, index=True)
     grace_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     checked_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -190,8 +190,8 @@ class QueueEntry(Base):
     customer_name: Mapped[str] = mapped_column(String(120), nullable=False)
     customer_phone: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
     entry_type: Mapped[str] = mapped_column(String(24), default="walk_in", nullable=False)  # walk_in | appointment
-    # Waiting | Confirmed | Arrived | In Service | Completed | Cancelled | No-show
-    status: Mapped[str] = mapped_column(String(32), default="Waiting", nullable=False, index=True)
+    # Pending Approval | Waiting | Confirmed | Arrived | In Service | Completed | Cancelled | Declined | No-show
+    status: Mapped[str] = mapped_column(String(32), default="Pending Approval", nullable=False, index=True)
     position_order: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     estimated_duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
 

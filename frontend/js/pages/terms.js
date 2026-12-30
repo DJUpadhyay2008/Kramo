@@ -30,9 +30,10 @@ export function renderTerms(container) {
       <h2>2. Estimated waiting times</h2>
       <p>Waiting times shown on Kramo are calculated from active queue entries, listed service durations, and barbers marked on duty. Because real-world grooming services may take more or less time than expected, all waiting times are provided strictly as estimates and are not guaranteed start times.</p>
 
-      <h2>3. Appointments, grace period, and no-show policy</h2>
+      <h2>3. Approvals, appointments, grace period, and no-show policy</h2>
       <ul>
-        <li>Customers may cancel or reschedule confirmed appointments directly from their ticket page before the shop marks the appointment as absent.</li>
+        <li>All customer-submitted appointment requests and walk-in queue requests enter as Pending Approval until accepted by the participating shop's admin. Held slots are released immediately if a request is declined or cancelled.</li>
+        <li>Customers may cancel or reschedule pending or confirmed appointments directly from their ticket page before the shop marks the appointment as absent.</li>
         <li>Each participating shop sets a configurable grace period (for example 10 or 15 minutes after the scheduled start time).</li>
         <li>If a customer does not check in within the grace period or is absent when called in the walk-in queue, the shop may mark the entry as a No-show or Cancelled and release the slot for the next eligible customer.</li>
         <li>No mandatory deposits are collected in this version of Kramo. If optional deposits are introduced in future versions, payment terms will be clearly displayed before booking.</li>

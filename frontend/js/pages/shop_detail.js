@@ -310,11 +310,11 @@ export async function renderShopDetail(container, params, navigate) {
         </div>
 
         <p class="form-hint" style="margin:0 0 14px;">
-          No deposit required. Please check in within the ${escapeHtml(shopData.grace_period_minutes)}-minute grace period or reschedule from your ticket page.
+          No deposit required. All appointment requests remain <strong>Pending Approval</strong> until accepted by the shop admin. Once approved, please check in within the ${escapeHtml(shopData.grace_period_minutes)}-minute grace period.
         </p>
 
         <button type="submit" class="btn btn-primary btn-full btn-lg" id="appt-submit-btn">
-          Confirm appointment
+          Request appointment
         </button>
       </form>
     `;
@@ -340,7 +340,7 @@ export async function renderShopDetail(container, params, navigate) {
     return `
       <form id="queue-form" novalidate>
         <p class="form-hint" style="margin:0 0 14px;">
-          Estimated wait if you join now: <strong>${escapeHtml(formatWaitEstimate(shopData.queue.estimated_wait_minutes, shopData.queue.estimate_note))}</strong>. This is an estimate based on active chairs and service durations, not a guaranteed time.
+          Estimated wait if approved now: <strong>${escapeHtml(formatWaitEstimate(shopData.queue.estimated_wait_minutes, shopData.queue.estimate_note))}</strong>. All walk-in requests require shop admin approval before entering the live queue.
         </p>
 
         <div class="form-group">
@@ -366,7 +366,7 @@ export async function renderShopDetail(container, params, navigate) {
         </div>
 
         <button type="submit" class="btn btn-primary btn-full btn-lg" id="queue-submit-btn">
-          Get digital queue ticket
+          Request queue ticket
         </button>
       </form>
     `;
@@ -478,7 +478,7 @@ export async function renderShopDetail(container, params, navigate) {
       }
       const btn = document.getElementById("appt-submit-btn");
       btn.disabled = true;
-      btn.textContent = "Confirming...";
+      btn.textContent = "Submitting request...";
       try {
         const emailVal = document.getElementById("appt-email").value.trim();
         const ticket = await apiRequest(`/api/shops/${encodeURIComponent(slug)}/appointments`, {
@@ -495,12 +495,12 @@ export async function renderShopDetail(container, params, navigate) {
           },
         });
         saveTicketRef(ticket);
-        showToast(`Appointment confirmed: ${ticket.ticket_code}`);
+        showToast(`Request submitted (pending approval): ${ticket.ticket_code}`);
         navigate(`/ticket/${encodeURIComponent(ticket.ticket_code)}`);
       } catch (err) {
         showFormError(err.message);
         btn.disabled = false;
-        btn.textContent = "Confirm appointment";
+        btn.textContent = "Request appointment";
       }
     });
 
@@ -509,7 +509,7 @@ export async function renderShopDetail(container, params, navigate) {
       showFormError("");
       const btn = document.getElementById("queue-submit-btn");
       btn.disabled = true;
-      btn.textContent = "Issuing ticket...";
+      btn.textContent = "Submitting request...";
       try {
         const barberVal = document.getElementById("queue-barber").value;
         const ticket = await apiRequest(`/api/shops/${encodeURIComponent(slug)}/queue`, {
@@ -522,12 +522,12 @@ export async function renderShopDetail(container, params, navigate) {
           },
         });
         saveTicketRef(ticket);
-        showToast(`Queue ticket issued: ${ticket.ticket_code}`);
+        showToast(`Queue request sent (pending approval): ${ticket.ticket_code}`);
         navigate(`/ticket/${encodeURIComponent(ticket.ticket_code)}`);
       } catch (err) {
         showFormError(err.message);
         btn.disabled = false;
-        btn.textContent = "Get digital queue ticket";
+        btn.textContent = "Request queue ticket";
       }
     });
   }

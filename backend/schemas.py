@@ -13,12 +13,14 @@ PHONE_RE = re.compile(r"^[0-9+\-\s]{7,20}$")
 TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 EntryStatus = Literal[
+    "Pending Approval",
     "Waiting",
     "Confirmed",
     "Arrived",
     "In Service",
     "Completed",
     "Cancelled",
+    "Declined",
     "No-show",
 ]
 
@@ -165,9 +167,13 @@ class QueueSkipRequest(BaseModel):
 
 
 class AppointmentStatusRequest(BaseModel):
-    status: Literal["Arrived", "In Service", "Completed", "Cancelled", "No-show"]
+    status: Literal["Arrived", "In Service", "Completed", "Cancelled", "Declined", "No-show"]
     barber_id: int | None = None
     reason: str = Field(default="", max_length=240)
+
+
+class ApprovalDeclineRequest(BaseModel):
+    reason: str = Field(default="Request declined by shop admin", max_length=240)
 
 
 class QueueToggleRequest(BaseModel):

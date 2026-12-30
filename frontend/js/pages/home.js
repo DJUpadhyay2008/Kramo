@@ -59,8 +59,8 @@ export async function renderHome(container) {
           </div>
           <div class="step-col">
             <span class="step-num">02</span>
-            <h3>Book a slot or join the queue</h3>
-            <p>Choose an open appointment time computed from shop capacity, or take a walk-in queue ticket when enabled.</p>
+            <h3>Request a slot or queue spot</h3>
+            <p>Submit an appointment time or walk-in queue request. Requests stay Pending Approval until the shop admin accepts them.</p>
           </div>
           <div class="step-col">
             <span class="step-num">03</span>
@@ -99,6 +99,7 @@ export async function renderHome(container) {
             <h3>For barbers and shop owners</h3>
             <p>Authenticated dashboard with tenant-isolated shop controls.</p>
             <ul class="check-list">
+              <li>${icon("check", "icon-sm")}<span>Approve or decline incoming appointment and queue requests</span></li>
               <li>${icon("check", "icon-sm")}<span>View today's appointments and active queue together</span></li>
               <li>${icon("check", "icon-sm")}<span>Add walk-in customers with instant ticket generation</span></li>
               <li>${icon("check", "icon-sm")}<span>Start service, complete service, or skip absent entries</span></li>

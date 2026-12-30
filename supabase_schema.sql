@@ -100,8 +100,8 @@ CREATE TABLE IF NOT EXISTS appointments (
   scheduled_time VARCHAR(5) NOT NULL,
   duration_minutes INTEGER NOT NULL,
   price_inr INTEGER NOT NULL,
-  status VARCHAR(32) NOT NULL DEFAULT 'Confirmed'
-    CHECK (status IN ('Waiting', 'Confirmed', 'Arrived', 'In Service', 'Completed', 'Cancelled', 'No-show')),
+  status VARCHAR(32) NOT NULL DEFAULT 'Pending Approval'
+    CHECK (status IN ('Pending Approval', 'Waiting', 'Confirmed', 'Arrived', 'In Service', 'Completed', 'Cancelled', 'Declined', 'No-show')),
   grace_expires_at TIMESTAMPTZ,
   checked_in_at TIMESTAMPTZ,
   started_at TIMESTAMPTZ,
@@ -129,8 +129,8 @@ CREATE TABLE IF NOT EXISTS queue_entries (
   customer_name VARCHAR(120) NOT NULL,
   customer_phone VARCHAR(32) NOT NULL,
   entry_type VARCHAR(24) NOT NULL DEFAULT 'walk_in' CHECK (entry_type IN ('walk_in', 'appointment')),
-  status VARCHAR(32) NOT NULL DEFAULT 'Waiting'
-    CHECK (status IN ('Waiting', 'Confirmed', 'Arrived', 'In Service', 'Completed', 'Cancelled', 'No-show')),
+  status VARCHAR(32) NOT NULL DEFAULT 'Pending Approval'
+    CHECK (status IN ('Pending Approval', 'Waiting', 'Confirmed', 'Arrived', 'In Service', 'Completed', 'Cancelled', 'Declined', 'No-show')),
   position_order INTEGER NOT NULL DEFAULT 1,
   estimated_duration_minutes INTEGER NOT NULL,
   joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

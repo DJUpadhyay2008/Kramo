@@ -6,7 +6,8 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.auth import assert_branch_access, require_barber_staff
+from backend.auth import assert_branch_access, require_barber_staff, require_shop_admin
+from backend.config import get_settings
 from backend.database import get_db
 from backend.events import event_bus
 from backend.models import (
@@ -22,6 +23,7 @@ from backend.models import (
 )
 from backend.queue_engine import (
     ACTIVE_QUEUE_STATUSES,
+    PENDING_STATUS,
     calculate_queue_snapshot,
     generate_ticket_code,
     has_duplicate_active_entry,
@@ -35,6 +37,7 @@ from backend.queue_engine import (
 )
 from backend.schemas import (
     AppointmentStatusRequest,
+    ApprovalDeclineRequest,
     BarberStatusUpdateRequest,
     BusinessHoursUpdateRequest,
     QueueSkipRequest,
@@ -141,6 +144,17 @@ def get_dashboard(
         ).all()
     )
 
+    pending_queue_rows = list(
+        db.scalars(
+            select(QueueEntry)
+            .where(
+                QueueEntry.branch_id == branch.id,
+                QueueEntry.status == PENDING_STATUS,
+            )
+            .order_by(QueueEntry.joined_at.asc(), QueueEntry.id.asc())
+        ).all()
+    )
+
     appointments = list(
         db.scalars(
             select(Appointment)
@@ -148,6 +162,7 @@ def get_dashboard(
             .order_by(Appointment.scheduled_date.asc(), Appointment.scheduled_time.asc(), Appointment.id.asc())
         ).all()
     )
+    pending_appts = [a for a in appointments if a.status == PENDING_STATUS]
 
     hours = list(
         db.scalars(
@@ -179,7 +194,50 @@ def get_dashboard(
         1 for a in appointments if a.scheduled_date == today and a.status in {"Confirmed", "Arrived"}
     )
 
+    pending_approvals = []
+    for a in pending_appts:
+        pending_approvals.append(
+            {
+                "kind": "appointment",
+                "id": a.id,
+                "ticket_code": a.ticket_code,
+                "customer_name": a.customer_name,
+                "customer_phone_masked": mask_phone(a.customer_phone),
+                "service_name": service_map[a.service_id].name if a.service_id in service_map else "Service",
+                "duration_minutes": a.duration_minutes,
+                "price_inr": a.price_inr,
+                "preferred_barber_name": barber_map.get(a.preferred_barber_id) or "Any barber",
+                "scheduled_date": a.scheduled_date,
+                "scheduled_time": a.scheduled_time,
+                "notes": a.notes,
+                "requested_at": a.created_at.isoformat() if a.created_at else None,
+            }
+        )
+    for q in pending_queue_rows:
+        svc = service_map.get(q.service_id)
+        pending_approvals.append(
+            {
+                "kind": "queue",
+                "id": q.id,
+                "ticket_code": q.ticket_code,
+                "customer_name": q.customer_name,
+                "customer_phone_masked": mask_phone(q.customer_phone),
+                "service_name": svc.name if svc else "Service",
+                "duration_minutes": q.estimated_duration_minutes,
+                "price_inr": svc.price_inr if svc else None,
+                "preferred_barber_name": barber_map.get(q.preferred_barber_id) or "Any barber",
+                "scheduled_date": None,
+                "scheduled_time": None,
+                "notes": "",
+                "requested_at": q.joined_at.isoformat() if q.joined_at else None,
+            }
+        )
+    pending_approvals.sort(key=lambda item: item["requested_at"] or "")
+
+    settings = get_settings()
+
     return {
+        "data_source": settings.data_source_label,
         "branch": {
             "id": branch.id,
             "slug": branch.slug,
@@ -197,6 +255,7 @@ def get_dashboard(
         },
         "today_ist": today,
         "summary": {
+            "pending_approval_count": len(pending_approvals),
             "waiting_count": snap["waiting_count"],
             "in_service_count": snap["in_service_count"],
             "confirmed_today_count": today_confirmed_count,
@@ -205,6 +264,8 @@ def get_dashboard(
             "estimated_wait_minutes": snap["estimated_wait_minutes"],
             "estimate_note": snap["estimate_note"],
         },
+        "pending_approvals": pending_approvals,
+        "can_approve": user.role == "owner",
         "queue": [
             {
                 "id": q.id,
@@ -556,6 +617,209 @@ def skip_queue_entry(
     return {"ok": True}
 
 
+@router.post("/shops/{slug}/queue/{entry_id}/approve")
+def approve_queue_request(
+    slug: str,
+    entry_id: int,
+    user: User = Depends(require_shop_admin),
+    db: Session = Depends(get_db),
+):
+    branch = _get_owned_branch(db, slug, user)
+    entry = db.scalar(
+        select(QueueEntry).where(QueueEntry.id == entry_id, QueueEntry.branch_id == branch.id)
+    )
+    if not entry:
+        raise HTTPException(status_code=404, detail="Queue request not found.")
+    if entry.status != PENDING_STATUS:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Only Pending Approval requests can be approved (current status: '{entry.status}').",
+        )
+
+    entry.status = "Waiting"
+    entry.position_order = next_position_order(db, branch.id)
+    log_history(
+        db,
+        branch_id=branch.id,
+        ticket_code=entry.ticket_code,
+        queue_entry_id=entry.id,
+        event_type="approved",
+        previous_status=PENDING_STATUS,
+        new_status="Waiting",
+        actor_role=user.role,
+        actor_name=user.full_name,
+        details="Walk-in queue request approved and added to the live queue.",
+    )
+    log_notification(
+        db,
+        branch_id=branch.id,
+        ticket_code=entry.ticket_code,
+        phone_or_email=entry.customer_phone,
+        message=f"Queue request {entry.ticket_code} approved at {branch.name}. You are now in the live queue.",
+    )
+    db.commit()
+
+    event_bus.publish(f"branch:{branch.slug}", "queue_approved", {"ticket_code": entry.ticket_code})
+    event_bus.publish(f"ticket:{entry.ticket_code}", "updated", {"status": "Waiting"})
+    return {"ok": True, "status": "Waiting"}
+
+
+@router.post("/shops/{slug}/queue/{entry_id}/decline")
+def decline_queue_request(
+    slug: str,
+    entry_id: int,
+    payload: ApprovalDeclineRequest,
+    user: User = Depends(require_shop_admin),
+    db: Session = Depends(get_db),
+):
+    branch = _get_owned_branch(db, slug, user)
+    entry = db.scalar(
+        select(QueueEntry).where(QueueEntry.id == entry_id, QueueEntry.branch_id == branch.id)
+    )
+    if not entry:
+        raise HTTPException(status_code=404, detail="Queue request not found.")
+    if entry.status != PENDING_STATUS:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Only Pending Approval requests can be declined (current status: '{entry.status}').",
+        )
+
+    reason = payload.reason.strip() or "Request declined by shop admin"
+    entry.status = "Declined"
+    log_history(
+        db,
+        branch_id=branch.id,
+        ticket_code=entry.ticket_code,
+        queue_entry_id=entry.id,
+        event_type="declined",
+        previous_status=PENDING_STATUS,
+        new_status="Declined",
+        actor_role=user.role,
+        actor_name=user.full_name,
+        details=reason,
+    )
+    log_notification(
+        db,
+        branch_id=branch.id,
+        ticket_code=entry.ticket_code,
+        phone_or_email=entry.customer_phone,
+        message=f"Queue request {entry.ticket_code} at {branch.name} was declined. Reason: {reason}",
+    )
+    db.commit()
+
+    event_bus.publish(f"branch:{branch.slug}", "queue_declined", {"ticket_code": entry.ticket_code})
+    event_bus.publish(f"ticket:{entry.ticket_code}", "updated", {"status": "Declined"})
+    return {"ok": True, "status": "Declined"}
+
+
+@router.post("/shops/{slug}/appointments/{appointment_id}/approve")
+def approve_appointment_request(
+    slug: str,
+    appointment_id: int,
+    user: User = Depends(require_shop_admin),
+    db: Session = Depends(get_db),
+):
+    branch = _get_owned_branch(db, slug, user)
+    appt = db.scalar(
+        select(Appointment).where(Appointment.id == appointment_id, Appointment.branch_id == branch.id)
+    )
+    if not appt:
+        raise HTTPException(status_code=404, detail="Appointment request not found.")
+    if appt.status != PENDING_STATUS:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Only Pending Approval appointments can be approved (current status: '{appt.status}').",
+        )
+
+    appt.status = "Confirmed"
+    log_history(
+        db,
+        branch_id=branch.id,
+        ticket_code=appt.ticket_code,
+        appointment_id=appt.id,
+        event_type="approved",
+        previous_status=PENDING_STATUS,
+        new_status="Confirmed",
+        actor_role=user.role,
+        actor_name=user.full_name,
+        details=f"Approved appointment for {appt.scheduled_date} at {appt.scheduled_time}.",
+    )
+    log_notification(
+        db,
+        branch_id=branch.id,
+        ticket_code=appt.ticket_code,
+        phone_or_email=appt.customer_email or appt.customer_phone,
+        message=f"Appointment {appt.ticket_code} confirmed at {branch.name} for {appt.scheduled_date} at {appt.scheduled_time}. Grace period: {branch.grace_period_minutes} minutes.",
+    )
+    db.commit()
+
+    event_bus.publish(f"branch:{branch.slug}", "appointment_approved", {"ticket_code": appt.ticket_code})
+    event_bus.publish(f"ticket:{appt.ticket_code}", "updated", {"status": "Confirmed"})
+    return {"ok": True, "status": "Confirmed"}
+
+
+@router.post("/shops/{slug}/appointments/{appointment_id}/decline")
+def decline_appointment_request(
+    slug: str,
+    appointment_id: int,
+    payload: ApprovalDeclineRequest,
+    user: User = Depends(require_shop_admin),
+    db: Session = Depends(get_db),
+):
+    branch = _get_owned_branch(db, slug, user)
+    appt = db.scalar(
+        select(Appointment).where(Appointment.id == appointment_id, Appointment.branch_id == branch.id)
+    )
+    if not appt:
+        raise HTTPException(status_code=404, detail="Appointment request not found.")
+    if appt.status != PENDING_STATUS:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Only Pending Approval appointments can be declined (current status: '{appt.status}').",
+        )
+
+    reason = payload.reason.strip() or "Request declined by shop admin"
+    appt.status = "Declined"
+    appt.cancelled_at = utcnow()
+    appt.cancel_reason = reason
+    log_history(
+        db,
+        branch_id=branch.id,
+        ticket_code=appt.ticket_code,
+        appointment_id=appt.id,
+        event_type="declined",
+        previous_status=PENDING_STATUS,
+        new_status="Declined",
+        actor_role=user.role,
+        actor_name=user.full_name,
+        details=reason,
+    )
+    log_history(
+        db,
+        branch_id=branch.id,
+        ticket_code=appt.ticket_code,
+        appointment_id=appt.id,
+        event_type="slot_released",
+        previous_status=PENDING_STATUS,
+        new_status="Open",
+        actor_role="system",
+        actor_name="Kramo Queue Engine",
+        details=f"Released slot {appt.scheduled_date} {appt.scheduled_time} after decline.",
+    )
+    log_notification(
+        db,
+        branch_id=branch.id,
+        ticket_code=appt.ticket_code,
+        phone_or_email=appt.customer_email or appt.customer_phone,
+        message=f"Appointment request {appt.ticket_code} at {branch.name} was declined. Reason: {reason}. You may pick another time anytime.",
+    )
+    db.commit()
+
+    event_bus.publish(f"branch:{branch.slug}", "appointment_declined", {"ticket_code": appt.ticket_code})
+    event_bus.publish(f"ticket:{appt.ticket_code}", "updated", {"status": "Declined"})
+    return {"ok": True, "status": "Declined"}
+
+
 @router.patch("/shops/{slug}/appointments/{appointment_id}/status")
 def update_appointment_status(
     slug: str,
@@ -573,6 +837,16 @@ def update_appointment_status(
 
     prev = appt.status
     target = payload.status
+    if prev == PENDING_STATUS and target in {"Arrived", "In Service", "Completed"}:
+        raise HTTPException(
+            status_code=409,
+            detail="This appointment must be approved by the shop admin before moving to service.",
+        )
+    if target == "Declined" and user.role != "owner":
+        raise HTTPException(
+            status_code=403,
+            detail="Shop admin approval access required.",
+        )
     now = utcnow()
     linked_q = db.scalar(select(QueueEntry).where(QueueEntry.appointment_id == appt.id))
 
@@ -636,11 +910,13 @@ def update_appointment_status(
             linked_q.completed_at = now
             db.flush()
             sync_barber_busy_status(db, linked_q.assigned_barber_id)
-    elif target in {"Cancelled", "No-show"}:
+    elif target in {"Cancelled", "Declined", "No-show"}:
         appt.status = target
         appt.cancelled_at = now
         appt.cancel_reason = payload.reason.strip() or (
-            "Marked absent after grace period" if target == "No-show" else "Cancelled by shop"
+            "Marked absent after grace period"
+            if target == "No-show"
+            else ("Request declined by shop admin" if target == "Declined" else "Cancelled by shop")
         )
         if linked_q and linked_q.status in ACTIVE_QUEUE_STATUSES:
             linked_q.status = target
@@ -671,6 +947,7 @@ def update_appointment_status(
         "In Service": "started",
         "Completed": "completed",
         "Cancelled": "cancelled",
+        "Declined": "declined",
         "No-show": "no_show",
     }
     log_history(

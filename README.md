@@ -87,7 +87,7 @@ This repository delivers a working full-stack demo built directly from `message.
    ```
 4. Open `http://127.0.0.1:8000` in your browser.
    - Interactive OpenAPI docs: `http://127.0.0.1:8000/docs`
-   - Sample tickets to track: `KR-1002` (walk-in queue), `KR-2001` (confirmed appointment)
+   - Sample tickets to track: `KR-1002` (walk-in queue), `KR-2001` (confirmed appointment), `KR-3001` (pending appointment approval), `KR-3002` (pending walk-in approval)
 
 ## Demo barber accounts (local testing only)
 
@@ -122,8 +122,12 @@ Disable demo seeding (`SEED_DEMO_DATA=false`) before deploying to production.
 | POST | `/api/auth/login` | Public | Barber / shop owner login |
 | POST | `/api/auth/logout` | Public | Clear session cookie |
 | GET | `/api/auth/me` | Auth | Current user and owned branches |
-| GET | `/api/barber/shops/{slug}/dashboard` | Barber | Full operational dashboard |
-| POST | `/api/barber/shops/{slug}/walk-in` | Barber | Add walk-in entry |
+| GET | `/api/barber/shops/{slug}/dashboard` | Barber | Full operational dashboard and pending approvals |
+| POST | `/api/barber/shops/{slug}/queue/{id}/approve` | Admin (`owner`) | Approve pending walk-in request into live queue |
+| POST | `/api/barber/shops/{slug}/queue/{id}/decline` | Admin (`owner`) | Decline pending walk-in request with reason |
+| POST | `/api/barber/shops/{slug}/appointments/{id}/approve` | Admin (`owner`) | Approve pending appointment into Confirmed |
+| POST | `/api/barber/shops/{slug}/appointments/{id}/decline` | Admin (`owner`) | Decline pending appointment and release slot |
+| POST | `/api/barber/shops/{slug}/walk-in` | Barber | Add walk-in entry directly at desk |
 | POST | `/api/barber/shops/{slug}/queue/{id}/arrive` | Barber | Mark waiting entry arrived |
 | POST | `/api/barber/shops/{slug}/queue/{id}/start` | Barber | Start service and assign barber |
 | POST | `/api/barber/shops/{slug}/queue/{id}/complete` | Barber | Complete service |
