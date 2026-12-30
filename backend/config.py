@@ -55,10 +55,15 @@ class Settings:
     FRONTEND_DIR: Path = BASE_DIR / "frontend"
 
     def __init__(self) -> None:
-        if not self.SECRET_KEY or self.SECRET_KEY.startswith("replace-with-"):
+        is_placeholder = (
+            not self.SECRET_KEY
+            or self.SECRET_KEY.startswith("replace-with-")
+            or self.SECRET_KEY in {"changeme", "secret", "dev", "test"}
+        )
+        if is_placeholder or (self.APP_ENV == "production" and len(self.SECRET_KEY) < 32):
             if self.APP_ENV == "production":
                 raise RuntimeError(
-                    "SECRET_KEY must be set to a secure random value in production."
+                    "SECRET_KEY must be set to a secure random value (at least 32 characters) in production."
                 )
             # Ephemeral dev fallback when no .env exists so local demos never contain a hardcoded static key
             self._dev_secret_file = BASE_DIR / ".dev_secret"
