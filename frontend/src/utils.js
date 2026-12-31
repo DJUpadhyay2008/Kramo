@@ -1,5 +1,13 @@
-/* Shared formatting and local storage helpers. */
+/**
+ * Shared formatting and local storage helpers.
+ */
 
+/**
+ * Format wait estimate minutes into a human-readable string.
+ * @param {number|null|undefined} minutes - Estimated wait time in minutes
+ * @param {string} [note=""] - Optional note when minutes unavailable
+ * @returns {string} Formatted wait time string (e.g., "~15 min wait", "~2 hr wait")
+ */
 export function formatWaitEstimate(minutes, note = "") {
   if (minutes === null || minutes === undefined) {
     return note || "Unavailable";
@@ -15,11 +23,21 @@ export function formatWaitEstimate(minutes, note = "") {
   return m === 0 ? `~${h} hr wait` : `~${h} hr ${m} min`;
 }
 
+/**
+ * Format Indian Rupee amount with proper INR symbol and locale formatting.
+ * @param {number|null|undefined} amount - Amount in Indian Rupees
+ * @returns {string} Formatted amount string (e.g., "₹1,234") or "N/A"
+ */
 export function formatInr(amount) {
   if (amount === null || amount === undefined) return "N/A";
   return `₹${Number(amount).toLocaleString("en-IN")}`;
 }
 
+/**
+ * Format an ISO date string into a localized date label.
+ * @param {string} isoDate - ISO date string (YYYY-MM-DD format)
+ * @returns {string} Formatted date string (e.g., "Mon, 15 Dec") or empty string
+ */
 export function formatDateLabel(isoDate) {
   if (!isoDate) return "";
   try {
@@ -35,6 +53,11 @@ export function formatDateLabel(isoDate) {
   }
 }
 
+/**
+ * Format an ISO timestamp string into a localized datetime string.
+ * @param {string} isoString - ISO timestamp string
+ * @returns {string} Formatted timestamp string (e.g., "15 Dec, 2:30 PM") or empty string
+ */
 export function formatTimestamp(isoString) {
   if (!isoString) return "";
   try {

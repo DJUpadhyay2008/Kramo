@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { apiRequest, setToken } from "../api.js";
+import { apiRequest, setToken, setStoredUser } from "../api.js";
 import { useToast } from "../components/Toast.jsx";
 import { Alert } from "../components/ui/Alert.jsx";
 import { Button } from "../components/ui/Button.jsx";
@@ -29,6 +29,7 @@ export default function BarberLoginPage() {
     apiRequest("/api/auth/me")
       .then((me) => {
         if (me?.user && (me.user.role === "owner" || me.user.role === "barber")) {
+          setStoredUser(me.user);
           navigate("/barber", { replace: true });
         }
       })
@@ -49,6 +50,7 @@ export default function BarberLoginPage() {
         body: { email: email.trim(), password },
       });
       setToken(resp.access_token);
+      setStoredUser(resp.user);
       showToast(`Signed in as ${resp.user.full_name}`);
       navigate("/barber");
     } catch (err) {
