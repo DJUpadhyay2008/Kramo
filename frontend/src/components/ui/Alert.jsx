@@ -7,11 +7,12 @@ const ICON_MAP = {
   info: "info",
 };
 
-export function Alert({ variant = "info", className = "", style, children }) {
+export function Alert({ variant = "info", className = "", style, children, ariaLive = "polite" }) {
   return (
     <div
       className={`alert alert-${variant} ${className}`.trim()}
       role={variant === "error" ? "alert" : "status"}
+      aria-live={variant === "error" ? "assertive" : ariaLive}
       style={style}
     >
       <Icon name={ICON_MAP[variant] || "info"} className="icon-sm" />

@@ -1808,10 +1808,28 @@ textarea:focus-visible {
   height: 7px;
   background: var(--olive);
   border-radius: 50%;
+  animation: pulse 2s infinite;
 }
 
 .live-square.offline {
   background: var(--warning);
+}
+
+.live-square:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Reduce motion for accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .live-square {
+    animation: none;
+  }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
 }
 
 /* --- Login Box --- */

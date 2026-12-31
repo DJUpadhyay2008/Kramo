@@ -18,7 +18,7 @@ export function ToastProvider({ children }) {
       {children}
       <div id="toast-root" className="toast-root" aria-live="polite" aria-atomic="true">
         {toasts.map((t) => (
-          <div key={t.id} className={`toast ${t.isError ? "toast-error" : ""}`}>
+          <div key={t.id} className={`toast ${t.isError ? "toast-error" : ""}`} aria-live={t.isError ? "assertive" : "polite"}>
             {t.message}
           </div>
         ))}

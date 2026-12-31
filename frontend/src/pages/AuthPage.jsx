@@ -309,6 +309,7 @@ export default function AuthPage({ initialTab = "login", ownerHint = false }) {
                     <Button
                       variant="secondary"
                       size="sm"
+                      aria-label={`Try demo account with email ${acc.email}`}
                       onClick={() => {
                         setIdentifier(acc.email);
                         setPassword("demo-barber-123");
@@ -330,6 +331,7 @@ export default function AuthPage({ initialTab = "login", ownerHint = false }) {
                     <Button
                       variant="secondary"
                       size="sm"
+                      aria-label={`Try demo account with email ${acc.email}`}
                       onClick={() => {
                         setIdentifier(acc.email);
                         setPassword("demo-customer-123");
